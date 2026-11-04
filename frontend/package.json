@@ -1,0 +1,13 @@
+{
+  "name": "kairos-frontend",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev:alumnos": "npm run dev -w @kairos/alumnos",
+    "dev:admin": "npm run dev -w @kairos/admin",
+    "dev:landing": "npm run dev -w @kairos/landing",
+    "build": "npm run build -w @kairos/alumnos -w @kairos/admin -w @kairos/landing",
+    "typecheck": "tsc -b apps/alumnos apps/admin apps/landing"
+  },
+  "engines": { "node": ">=20" }
+}

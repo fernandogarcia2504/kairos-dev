@@ -1,0 +1,76 @@
+/* Design system "Escuela" (Figma: Escuela 2.0 · colección "Escuela · Colores" y estilos de texto "Escuela/…").
+   Se importa desde el CSS de cada app DESPUÉS de @import "tailwindcss". */
+@import "@fontsource-variable/geist";
+
+@theme {
+  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+
+  /* marca */
+  --color-marca: #159a72;
+  --color-marca-fuerte: #127a5a;
+  /* fondos */
+  --color-pagina: #f5f5f2;
+  --color-superficie: #ffffff;
+  --color-sutil: #fbfbf8;
+  --color-pista: #e6e6e1;
+  --color-sidebar: #202625;
+  --color-sidebar-activo: #2c3d38;
+  --color-login: #131615;
+  /* bordes */
+  --color-borde: #e3e3dd;
+  --color-borde-fuerte: #c9c9c2;
+  /* texto */
+  --color-texto: #1f2421;
+  --color-texto-2: #5c625e;
+  --color-sobre-color: #ffffff;
+  --color-sobre-oscuro: #f3f4f2;
+  --color-sobre-oscuro-tenue: #8e9592;
+  /* estados */
+  --color-exito: #155f45;
+  --color-exito-fondo: #e1f2ea;
+  --color-peligro: #9a2f1c;
+  --color-peligro-fondo: #fbe4de;
+  --color-advertencia: #7a4f08;
+  --color-advertencia-fondo: #fbefd6;
+  --color-info: #264c8f;
+  --color-info-fondo: #e6ecf8;
+  --color-neutro: #3e4541;
+  --color-neutro-fondo: #ecece6;
+
+  --shadow-tarjeta: 0 2px 6px 0 rgb(0 0 0 / 0.06);
+  --shadow-modal: 0 24px 60px 0 rgb(0 0 0 / 0.35);
+  --radius-control: 10px;
+  --radius-tarjeta: 14px;
+
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  @keyframes shimmer {
+    0% { background-position: -400px 0; }
+    100% { background-position: 400px 0; }
+  }
+}
+
+/* Estilos de texto de Figma */
+@utility text-titulo-pagina { font-size: 23px; font-weight: 700; line-height: 1.2; }
+@utility text-titulo-tarjeta { font-size: 18px; font-weight: 600; line-height: 1.3; }
+@utility text-subtitulo { font-size: 16px; font-weight: 600; line-height: 1.35; }
+@utility text-kpi { font-size: 22px; font-weight: 600; line-height: 1.2; }
+@utility text-cuerpo { font-size: 14px; font-weight: 400; line-height: 1.45; }
+@utility text-cuerpo-fuerte { font-size: 14px; font-weight: 600; line-height: 1.45; }
+@utility text-navegacion { font-size: 15px; font-weight: 400; line-height: 1.4; }
+@utility text-boton { font-size: 14px; font-weight: 600; line-height: 1.2; }
+@utility text-pequeno { font-size: 13px; font-weight: 400; line-height: 1.4; }
+@utility text-etiqueta { font-size: 12px; font-weight: 400; line-height: 1.35; }
+@utility text-chip { font-size: 12px; font-weight: 600; line-height: 1.2; }
+@utility text-encabezado-tabla { font-size: 12px; font-weight: 500; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.04em; }
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  body { @apply bg-pagina font-sans text-cuerpo text-texto; }
+  :focus-visible { outline: 2px solid var(--color-marca); outline-offset: 2px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

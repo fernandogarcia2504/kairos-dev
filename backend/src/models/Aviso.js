@@ -1,0 +1,29 @@
+const { Schema, model, Types } = require('mongoose');
+const { ALCANCES_AVISO } = require('../config/constantes');
+
+const avisoSchema = new Schema(
+  {
+    titulo: { type: String, required: true, trim: true },
+    mensaje: { type: String, required: true },
+    adjuntos: [{ _id: false, nombre: String, url: String }],
+    imagen_url: String, // imagen grande del aviso (s3:avisos/… o URL)
+    destinatarios: {
+      alcance: { type: String, enum: ALCANCES_AVISO, required: true },
+      ids: [Types.ObjectId], // grupos o cursos; vacío si el alcance es general
+    },
+    prioridad: { type: String, enum: ['alta', 'media', 'informativo'], default: 'informativo' },
+    estado: { type: String, enum: ['borrador', 'programado', 'publicado', 'vencido'], default: 'borrador' },
+    fecha_publicacion: Date,
+    fecha_limite: Date,
+    autor_id: { type: Types.ObjectId, ref: 'Personal', required: true },
+    autor_rol: { type: String, enum: ['admin', 'docente'], required: true },
+    // Reacción "Enterado" de los alumnos. La lista no se manda nunca; solo el total y si YO ya reaccioné.
+    enterados: { type: [{ type: Types.ObjectId, ref: 'Alumno' }], select: false, default: [] },
+    total_enterados: { type: Number, default: 0, min: 0 },
+  },
+  { timestamps: true }
+);
+
+avisoSchema.index({ estado: 1, fecha_publicacion: -1 });
+
+module.exports = model('Aviso', avisoSchema, 'avisos');

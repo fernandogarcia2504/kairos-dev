@@ -1,0 +1,3937 @@
+{
+  "info": {
+    "_postman_id": "8c620b35-a8b3-420c-8faf-9259549c954a",
+    "name": "Kairos API · Flujo completo",
+    "description": "Córrela completa con el Runner, en orden. Antes: npm run crear-admin y pon admin_email / admin_pass_temp en las variables de la colección.\n\nCada actor usa un host distinto para que Postman guarde su cookie por separado: admin = localhost, docente = [::1], aspirante/estudiante = 127.0.0.1.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Fechas relativas para actividades",
+          "const ahora = new Date();",
+          "pm.collectionVariables.set('ahora_menos_1h', new Date(ahora.getTime() - 3600e3).toISOString());",
+          "pm.collectionVariables.set('en_2_dias', new Date(ahora.getTime() + 2 * 86400e3).toISOString());",
+          "pm.collectionVariables.set('hoy', ahora.toISOString().slice(0, 10));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "host_admin",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "host_docente",
+      "value": "http://[::1]:3000"
+    },
+    {
+      "key": "host_alumnos",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "admin_email",
+      "value": "admin@kairos.test"
+    },
+    {
+      "key": "admin_pass_temp",
+      "value": "PEGA-AQUI-LA-DE-crear-admin"
+    },
+    {
+      "key": "admin_pass",
+      "value": "KairosAdmin2026"
+    },
+    {
+      "key": "docente_pass",
+      "value": "KairosDocente2026"
+    },
+    {
+      "key": "asp_pass",
+      "value": "KairosAspirante2026"
+    },
+    {
+      "key": "est_pass",
+      "value": "KairosAlumno2026"
+    },
+    {
+      "key": "k08",
+      "value": "0"
+    }
+  ],
+  "item": [
+    {
+      "name": "Acceso admin",
+      "item": [
+        {
+          "name": "A01 · Login con contraseña incorrecta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('A01 · status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('run', String(Date.now()).slice(-6));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/auth/login",
+            "description": "Login con contraseña incorrecta\n\nEsperado: 401 · error: Usuario o contraseña incorrectos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{admin_email}}\",\n  \"password\": \"incorrecta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "A02 · Login con la contraseña temporal de crear-admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('A02 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('A02 · rol = admin, debe_cambiar_password = true (1)', () => { pm.expect(j.rol).to.eql('admin'); });",
+                  "  pm.test('A02 · rol = admin, debe_cambiar_password = true (2)', () => { pm.expect(j.debe_cambiar_password).to.eql(true); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/auth/login",
+            "description": "Login con la contraseña temporal de crear-admin\n\nEsperado: 200 · rol = admin, debe_cambiar_password = true",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{admin_email}}\",\n  \"password\": \"{{admin_pass_temp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "A03 · Usar el sistema sin cambiar la contraseña temporal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('A03 · status 428', () => pm.response.to.have.status(428));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_admin}}/admin/periodos",
+            "description": "Usar el sistema sin cambiar la contraseña temporal\n\nEsperado: 428 · Debes cambiar tu contraseña temporal"
+          }
+        },
+        {
+          "name": "A04 · Nueva contraseña demasiado corta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('A04 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/auth/password",
+            "description": "Nueva contraseña demasiado corta\n\nEsperado: 400 · detalles: campo nueva",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actual\": \"{{admin_pass_temp}}\",\n  \"nueva\": \"corta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "A05 · Cambiar contraseña temporal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('A05 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('A05 · debe_cambiar_password = false (1)', () => { pm.expect(j.debe_cambiar_password).to.eql(false); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/auth/password",
+            "description": "Cambiar contraseña temporal\n\nEsperado: 200 · debe_cambiar_password = false",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actual\": \"{{admin_pass_temp}}\",\n  \"nueva\": \"{{admin_pass}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "A06 · Perfil de la sesión",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('A06 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('A06 · email y rol admin (1)', () => { pm.expect(j.rol).to.eql('admin'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_admin}}/admin/auth/me",
+            "description": "Perfil de la sesión\n\nEsperado: 200 · email y rol admin"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catálogos",
+      "item": [
+        {
+          "name": "B01 · Alta de docente (devuelve contraseña temporal una sola vez)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('B01 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('B01 · password_temporal presente (1)', () => { pm.expect(j.password_temporal).to.be.a('string'); });",
+                  "  pm.test('B01 · password_temporal presente (2)', () => { pm.expect(j).to.not.have.property('password_hash'); });",
+                  "  pm.collectionVariables.set('docente_id', j._id);",
+                  "  pm.collectionVariables.set('docente_email', j.email);",
+                  "  pm.collectionVariables.set('docente_pass_temp', j.password_temporal);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/personal",
+            "description": "Alta de docente (devuelve contraseña temporal una sola vez)\n\nEsperado: 201 · password_temporal presente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre_completo\": \"Santiago Peña\",\n  \"email\": \"docente{{run}}@kairos.test\",\n  \"rol\": \"docente\",\n  \"telefono\": \"5512345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "B02 · Crear periodo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('B02 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('periodo_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/periodos",
+            "description": "Crear periodo\n\nEsperado: 201 · _id del periodo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"1.er cuatrimestre · Ago–Nov 2026\",\n  \"ciclo\": \"2026–2027\",\n  \"fecha_inicio\": \"2026-08-24\",\n  \"fecha_fin\": \"2026-12-15\",\n  \"estado\": \"activo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "B03 · Crear materia del plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('B03 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('materia_id', j._id);",
+                  "  pm.collectionVariables.set('materia_clave', j.clave);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/materias",
+            "description": "Crear materia del plan\n\nEsperado: 201 · clave en mayúsculas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave\": \"pm1-{{run}}\",\n  \"nombre\": \"Pensamiento matemático I\",\n  \"nivel\": 1,\n  \"descripcion\": \"Funciones y razón de cambio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "B04 · Materia con clave repetida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('B04 · status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/materias",
+            "description": "Materia con clave repetida\n\nEsperado: 409 · Registro duplicado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave\": \"{{materia_clave}}\",\n  \"nombre\": \"Duplicada\",\n  \"nivel\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "B05 · Crear grupo 1A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('B05 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('grupo_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/grupos",
+            "description": "Crear grupo 1A\n\nEsperado: 201 · nombre 1A, cupo 30",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"1a\",\n  \"nivel\": 1,\n  \"periodo_id\": \"{{periodo_id}}\",\n  \"cupo_maximo\": 30,\n  \"docente_titular_id\": \"{{docente_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "B06 · Curso con ponderación que no suma 100",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('B06 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/cursos",
+            "description": "Curso con ponderación que no suma 100\n\nEsperado: 400 · La ponderación debe sumar 100 (actual: 90)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"materia_id\": \"{{materia_id}}\",\n  \"grupo_id\": \"{{grupo_id}}\",\n  \"periodo_id\": \"{{periodo_id}}\",\n  \"ponderacion\": {\n    \"examenes\": 50,\n    \"tareas\": 30,\n    \"participacion\": 10\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "B07 · Crear curso (materia + grupo + periodo + docente)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('B07 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('curso_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/cursos",
+            "description": "Crear curso (materia + grupo + periodo + docente)\n\nEsperado: 201 · _id del curso\n\nNota: Se crea ANTES de aceptar al aspirante para que lo inscriba automáticamente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"materia_id\": \"{{materia_id}}\",\n  \"grupo_id\": \"{{grupo_id}}\",\n  \"periodo_id\": \"{{periodo_id}}\",\n  \"docente_id\": \"{{docente_id}}\",\n  \"horario\": [\n    {\n      \"dia\": \"lun\",\n      \"hora_inicio\": \"10:00\",\n      \"hora_fin\": \"11:30\"\n    },\n    {\n      \"dia\": \"vie\",\n      \"hora_inicio\": \"10:00\",\n      \"hora_fin\": \"11:30\"\n    }\n  ],\n  \"aula_virtual_url\": \"https://meet.kairos.edu.mx/pm1-1a\",\n  \"cupo_maximo\": 30,\n  \"ponderacion\": {\n    \"examenes\": 50,\n    \"tareas\": 40,\n    \"participacion\": 10\n  },\n  \"descripcion_alumnos\": \"Funciones aplicadas a la vida cotidiana.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "B08 · Concepto de inscripción",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('B08 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('concepto_insc_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/conceptos-pago",
+            "description": "Concepto de inscripción\n\nEsperado: 201 · tipo inscripcion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Inscripción 2026–2027\",\n  \"tipo\": \"inscripcion\",\n  \"monto\": 3050\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "B09 · Concepto de colegiatura (recurrente)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('B09 · status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/conceptos-pago",
+            "description": "Concepto de colegiatura (recurrente)\n\nEsperado: 201 · recurrente true",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Colegiatura\",\n  \"tipo\": \"colegiatura\",\n  \"monto\": 2800,\n  \"recurrente\": true,\n  \"num_mensualidades\": 10,\n  \"dia_vencimiento\": 14\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "B10 · Concepto de cobro extra",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('B10 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('concepto_otro_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/conceptos-pago",
+            "description": "Concepto de cobro extra\n\nEsperado: 201 · tipo otro",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Credencial y seguro escolar\",\n  \"tipo\": \"otro\",\n  \"monto\": 250\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admisión",
+      "item": [
+        {
+          "name": "C01 · Landing con datos incompletos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C01 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/publico/aspirantes",
+            "description": "Landing con datos incompletos\n\nEsperado: 400 · detalles de nombre/telefono/nivel",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre_completo\": \"A\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C02 · Registro desde la landing (sin sesión)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C02 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('C02 · folio KAI-AAAA-NNNN (1)', () => { pm.expect(j.folio).to.match(/^KAI-\\d{4}-\\d{4}$/); });",
+                  "  pm.collectionVariables.set('folio', j.folio);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/publico/aspirantes",
+            "description": "Registro desde la landing (sin sesión)\n\nEsperado: 201 · folio KAI-AAAA-NNNN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre_completo\": \"Fernando Garcia Tejeda\",\n  \"telefono\": \"5559518331\",\n  \"email\": \"aspirante{{run}}@kairos.test\",\n  \"nivel_solicitado\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C03 · Encontrar al aspirante por folio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C03 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('aspirante_id', j.datos.find(x => x.folio === pm.collectionVariables.get('folio'))._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_admin}}/admin/aspirantes?estado=registrada&limit=100",
+            "description": "Encontrar al aspirante por folio\n\nEsperado: 200 · aparece con 6 documentos pendientes"
+          }
+        },
+        {
+          "name": "C04 · Generar claves del aspirante (se mandan por WhatsApp)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C04 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('asp_usuario', j.username);",
+                  "  pm.collectionVariables.set('asp_pass_temp', j.password);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/credenciales",
+            "description": "Generar claves del aspirante (se mandan por WhatsApp)\n\nEsperado: 200 · username asp-xxxxxx, password, expira_en"
+          }
+        },
+        {
+          "name": "C05 · Login del aspirante con su clave temporal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C05 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('C05 · rol = aspirante (1)', () => { pm.expect(j.rol).to.eql('aspirante'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/auth/login",
+            "description": "Login del aspirante con su clave temporal\n\nEsperado: 200 · rol = aspirante",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{asp_usuario}}\",\n  \"password\": \"{{asp_pass_temp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C06 · El aspirante cambia su contraseña",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C06 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/auth/password",
+            "description": "El aspirante cambia su contraseña\n\nEsperado: 200 · debe_cambiar_password = false",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actual\": \"{{asp_pass_temp}}\",\n  \"nueva\": \"{{asp_pass}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C07 · Llenar expediente (pasos 1 a 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C07 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/solicitud",
+            "description": "Llenar expediente (pasos 1 a 3)\n\nEsperado: 200 · expediente con domicilio dividido",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expediente\": {\n    \"fecha_nacimiento\": \"2003-04-25\",\n    \"sexo\": \"hombre\",\n    \"lugar_nacimiento\": \"Jalisco, México\",\n    \"domicilio\": {\n      \"codigo_postal\": \"04980\",\n      \"ciudad\": \"CDMX\",\n      \"municipio\": \"Coyoacán\",\n      \"colonia\": \"Ventanas Coyoacán\",\n      \"calle\": \"Avenida Bordo\",\n      \"numero_exterior\": \"85\"\n    }\n  },\n  \"medios_contacto\": {\n    \"telefono\": \"5559518331\",\n    \"email\": \"aspirante{{run}}@kairos.test\"\n  },\n  \"contacto_emergencia\": {\n    \"nombre_completo\": \"María de Jesús Tejeda López\",\n    \"parentesco\": \"Madre\",\n    \"celular\": \"5511112222\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C08 · Código postal inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C08 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/solicitud",
+            "description": "Código postal inválido\n\nEsperado: 400 · Código postal de 5 dígitos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expediente\": {\n    \"domicilio\": {\n      \"codigo_postal\": \"123\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C09 · Enviar solicitud sin documentos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C09 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/solicitud/enviar",
+            "description": "Enviar solicitud sin documentos\n\nEsperado: 400 · Faltan documentos por subir"
+          }
+        },
+        {
+          "name": "C10 · Subir documento: acta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C10 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/solicitud/documentos/acta",
+            "description": "Subir documento: acta\n\nEsperado: 200 · documento en estado pendiente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://ejemplo.com/docs/acta.pdf\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C11 · Subir documento: curp",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C11 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/solicitud/documentos/curp",
+            "description": "Subir documento: curp\n\nEsperado: 200 · documento en estado pendiente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://ejemplo.com/docs/curp.pdf\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C12 · Subir documento: certificado_secundaria",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C12 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/solicitud/documentos/certificado_secundaria",
+            "description": "Subir documento: certificado_secundaria\n\nEsperado: 200 · documento en estado pendiente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://ejemplo.com/docs/certificado_secundaria.pdf\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C13 · Subir documento: comprobante_domicilio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C13 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/solicitud/documentos/comprobante_domicilio",
+            "description": "Subir documento: comprobante_domicilio\n\nEsperado: 200 · documento en estado pendiente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://ejemplo.com/docs/comprobante_domicilio.pdf\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C14 · Subir documento: fotografia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C14 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/solicitud/documentos/fotografia",
+            "description": "Subir documento: fotografia\n\nEsperado: 200 · documento en estado pendiente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://ejemplo.com/docs/fotografia.pdf\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C15 · Subir documento: id_tutor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C15 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/solicitud/documentos/id_tutor",
+            "description": "Subir documento: id_tutor\n\nEsperado: 200 · documento en estado pendiente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://ejemplo.com/docs/id_tutor.pdf\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C16 · Enviar solicitud (paso 5)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C16 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('C16 · solicitud.estado = en_revision (1)', () => { pm.expect(j.estado).to.eql('en_revision'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/solicitud/enviar",
+            "description": "Enviar solicitud (paso 5)\n\nEsperado: 200 · solicitud.estado = en_revision"
+          }
+        },
+        {
+          "name": "C17 · Aspirante entra a ruta de estudiante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C17 · status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/cursos",
+            "description": "Aspirante entra a ruta de estudiante\n\nEsperado: 403 · No tienes permiso"
+          }
+        },
+        {
+          "name": "C18 · Aceptar con documentos sin revisar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C18 · status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/aceptar",
+            "description": "Aceptar con documentos sin revisar\n\nEsperado: 409 · La solicitud no está lista",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grupo_id\": \"{{grupo_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C20 · Aceptar documento: acta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C20 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/documentos/acta",
+            "description": "Aceptar documento: acta\n\nEsperado: 200 · documento aceptado; bitácora",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"aceptado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C21 · Aceptar documento: curp",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C21 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/documentos/curp",
+            "description": "Aceptar documento: curp\n\nEsperado: 200 · documento aceptado; bitácora",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"aceptado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C22 · Aceptar documento: certificado_secundaria",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C22 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/documentos/certificado_secundaria",
+            "description": "Aceptar documento: certificado_secundaria\n\nEsperado: 200 · documento aceptado; bitácora",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"aceptado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C23 · Aceptar documento: fotografia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C23 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/documentos/fotografia",
+            "description": "Aceptar documento: fotografia\n\nEsperado: 200 · documento aceptado; bitácora",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"aceptado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C24 · Aceptar documento: id_tutor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C24 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/documentos/id_tutor",
+            "description": "Aceptar documento: id_tutor\n\nEsperado: 200 · documento aceptado; bitácora",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"aceptado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C25 · Rechazar documento SIN motivo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C25 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/documentos/comprobante_domicilio",
+            "description": "Rechazar documento SIN motivo\n\nEsperado: 400 · Indica el motivo del rechazo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"rechazado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C26 · Rechazar comprobante con motivo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C26 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('C26 · solicitud.estado = con_observaciones; fecha_limite_correccio (1)', () => { pm.expect(j.solicitud.estado).to.eql('con_observaciones'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/documentos/comprobante_domicilio",
+            "description": "Rechazar comprobante con motivo\n\nEsperado: 200 · solicitud.estado = con_observaciones; fecha_limite_correccion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"rechazado\",\n  \"motivo_rechazo\": \"No está a nombre del aspirante o tutor\",\n  \"mensaje_para_aspirante\": \"Sube uno a tu nombre o al de tu tutor.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C27 · El aspirante corrige el comprobante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C27 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/solicitud/documentos/comprobante_domicilio",
+            "description": "El aspirante corrige el comprobante\n\nEsperado: 200 · comprobante vuelve a pendiente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://ejemplo.com/docs/comprobante_v2.pdf\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C28 · Volver a subir un documento ya aceptado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C28 · status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/solicitud/documentos/acta",
+            "description": "Volver a subir un documento ya aceptado\n\nEsperado: 409 · Este documento ya fue aceptado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://ejemplo.com/docs/otra.pdf\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C29 · Aceptar el último documento → AUTOMÁTICO a 'lista'",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C29 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('C29 · solicitud.estado = lista (1)', () => { pm.expect(j.solicitud.estado).to.eql('lista'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/documentos/comprobante_domicilio",
+            "description": "Aceptar el último documento → AUTOMÁTICO a 'lista'\n\nEsperado: 200 · solicitud.estado = lista",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"aceptado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C30 · Lugares del grupo (popup Aceptar)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C30 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_admin}}/admin/grupos/{{grupo_id}}/ocupacion",
+            "description": "Lugares del grupo (popup Aceptar)\n\nEsperado: 200 · ocupados / disponibles"
+          }
+        },
+        {
+          "name": "C31 · ACEPTAR aspirante → pasa a estudiante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C31 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('C31 · matricula A####, password_temporal, cursos_inscritos = 1, ca (1)', () => { pm.expect(j.matricula).to.match(/^A\\d{4}$/); });",
+                  "  pm.test('C31 · matricula A####, password_temporal, cursos_inscritos = 1, ca (2)', () => { pm.expect(j.cursos_inscritos).to.eql(1); });",
+                  "  pm.test('C31 · matricula A####, password_temporal, cursos_inscritos = 1, ca (3)', () => { pm.expect(j.cargo_inscripcion_creado).to.eql(true); });",
+                  "  pm.collectionVariables.set('matricula', j.matricula);",
+                  "  pm.collectionVariables.set('est_pass_temp', j.password_temporal);",
+                  "  pm.collectionVariables.set('alumno_id', pm.collectionVariables.get('aspirante_id'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/aceptar",
+            "description": "ACEPTAR aspirante → pasa a estudiante\n\nEsperado: 200 · matricula A####, password_temporal, cursos_inscritos = 1, cargo_inscripcion_creado = true",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grupo_id\": \"{{grupo_id}}\",\n  \"fecha_inicio\": \"2026-11-03\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C32 · Aceptar dos veces",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C32 · status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/aspirantes/{{aspirante_id}}/aceptar",
+            "description": "Aceptar dos veces\n\nEsperado: 404 · Aspirante no encontrado (ya es estudiante)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grupo_id\": \"{{grupo_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "C33 · La sesión de aspirante quedó revocada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C33 · status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/solicitud",
+            "description": "La sesión de aspirante quedó revocada\n\nEsperado: 401 · Sesión revocada"
+          }
+        },
+        {
+          "name": "C34 · Login con la clave vieja de aspirante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('C34 · status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/auth/login",
+            "description": "Login con la clave vieja de aspirante\n\nEsperado: 401 · Usuario o contraseña incorrectos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{asp_usuario}}\",\n  \"password\": \"{{asp_pass}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Estudiante",
+      "item": [
+        {
+          "name": "D01 · Login con matrícula y contraseña temporal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('D01 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('D01 · rol = estudiante, matricula (1)', () => { pm.expect(j.rol).to.eql('estudiante'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/auth/login",
+            "description": "Login con matrícula y contraseña temporal\n\nEsperado: 200 · rol = estudiante, matricula",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{matricula}}\",\n  \"password\": \"{{est_pass_temp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "D02 · Cambiar contraseña temporal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('D02 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/auth/password",
+            "description": "Cambiar contraseña temporal\n\nEsperado: 200 · debe_cambiar_password = false",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actual\": \"{{est_pass_temp}}\",\n  \"nueva\": \"{{est_pass}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "D03 · Ver expediente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('D03 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('D03 · matrícula, edad calculada, grupo 1A (1)', () => { pm.expect(j.matricula).to.eql(pm.collectionVariables.get('matricula')); });",
+                  "  pm.test('D03 · matrícula, edad calculada, grupo 1A (2)', () => { pm.expect(j.edad).to.be.a('number'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/expediente",
+            "description": "Ver expediente\n\nEsperado: 200 · matrícula, edad calculada, grupo 1A"
+          }
+        },
+        {
+          "name": "D04 · Mis cursos (inscripción automática)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('D04 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('D04 · 1 curso: Pensamiento matemático I (1)', () => { pm.expect(j.length).to.eql(1); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/cursos",
+            "description": "Mis cursos (inscripción automática)\n\nEsperado: 200 · 1 curso: Pensamiento matemático I"
+          }
+        },
+        {
+          "name": "D05 · Mis cargos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('D05 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('cargo_insc_id', j.find(x => x.monto === 3050)._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/cargos",
+            "description": "Mis cargos\n\nEsperado: 200 · Inscripción $3,050 pendiente"
+          }
+        },
+        {
+          "name": "D06 · Pagar en línea sin Stripe configurado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('D06 · status 503', () => pm.response.to.have.status(503));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/pagos/checkout",
+            "description": "Pagar en línea sin Stripe configurado\n\nEsperado: 503 · Pagos en línea no configurados\n\nNota: Con STRIPE_SECRET_KEY configurado debe dar 201 con client_secret.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cargo_ids\": [\n    \"{{cargo_insc_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Docente",
+      "item": [
+        {
+          "name": "E01 · Login del docente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('E01 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/auth/login",
+            "description": "Login del docente\n\nEsperado: 200 · rol = docente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{docente_email}}\",\n  \"password\": \"{{docente_pass_temp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E02 · Cambiar contraseña temporal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('E02 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/auth/password",
+            "description": "Cambiar contraseña temporal\n\nEsperado: 200 · debe_cambiar_password = false",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actual\": \"{{docente_pass_temp}}\",\n  \"nueva\": \"{{docente_pass}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E03 · Docente entra a ruta de admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('E03 · status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_docente}}/admin/personal",
+            "description": "Docente entra a ruta de admin\n\nEsperado: 403 · No tienes permiso"
+          }
+        },
+        {
+          "name": "E04 · Docente lista todos los alumnos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('E04 · status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_docente}}/admin/alumnos",
+            "description": "Docente lista todos los alumnos\n\nEsperado: 403 · No tienes permiso (ve a sus alumnos en el curso)"
+          }
+        },
+        {
+          "name": "E05 · Mis cursos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('E05 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('E05 · solo sus cursos (1)', () => { pm.expect(j.datos.every(x => x.docente_id._id === pm.collectionVariables.get('docente_id'))).to.eql(true); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_docente}}/admin/cursos",
+            "description": "Mis cursos\n\nEsperado: 200 · solo sus cursos"
+          }
+        },
+        {
+          "name": "E06 · Subir material (publicado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('E06 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('material_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/cursos/{{curso_id}}/material",
+            "description": "Subir material (publicado)\n\nEsperado: 201 · _id del material",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unidad\": 1,\n  \"tipo\": \"video\",\n  \"titulo\": \"Clase 1 · Funciones\",\n  \"url\": \"https://videos.kairos.test/clase1.mp4\",\n  \"duracion\": \"18:42\",\n  \"estado\": \"publicado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E07 · Crear TAREA (instrucciones + PDF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('E07 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('E07 · tipo tarea, estado publicada (1)', () => { pm.expect(j.tipo).to.eql('tarea'); });",
+                  "  pm.test('E07 · tipo tarea, estado publicada (2)', () => { pm.expect(j.estado_actual).to.eql('abierta'); });",
+                  "  pm.collectionVariables.set('tarea_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/actividades",
+            "description": "Crear TAREA (instrucciones + PDF)\n\nEsperado: 201 · tipo tarea, estado publicada",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"curso_id\": \"{{curso_id}}\",\n  \"tipo\": \"tarea\",\n  \"titulo\": \"Problemario 1 · Funciones\",\n  \"instrucciones\": \"Resuelve los ejercicios 1 a 12.\",\n  \"material_apoyo\": [\n    {\n      \"nombre\": \"Ejercicios.pdf\",\n      \"url\": \"https://ejemplo.com/ejercicios.pdf\"\n    }\n  ],\n  \"unidad\": 1,\n  \"corte\": \"parcial_1\",\n  \"categoria_ponderacion\": \"tareas\",\n  \"valor_puntos\": 10,\n  \"fecha_apertura\": \"{{ahora_menos_1h}}\",\n  \"fecha_limite\": \"{{en_2_dias}}\",\n  \"estado\": \"publicada\",\n  \"formatos_permitidos\": [\n    \"pdf\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E08 · Examen con respuesta correcta que no está en las opciones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('E08 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/actividades",
+            "description": "Examen con respuesta correcta que no está en las opciones\n\nEsperado: 400 · la respuesta correcta debe ser una de las opciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"curso_id\": \"{{curso_id}}\",\n  \"tipo\": \"examen\",\n  \"titulo\": \"Mal\",\n  \"corte\": \"parcial_1\",\n  \"categoria_ponderacion\": \"examenes\",\n  \"fecha_apertura\": \"{{ahora_menos_1h}}\",\n  \"fecha_limite\": \"{{en_2_dias}}\",\n  \"config_examen\": {\n    \"duracion_min\": 60\n  },\n  \"preguntas\": [\n    {\n      \"tipo\": \"opcion_multiple\",\n      \"enunciado\": \"x\",\n      \"opciones\": [\n        \"a\",\n        \"b\"\n      ],\n      \"respuesta_correcta\": \"c\",\n      \"puntos\": 4\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E09 · Crear EXAMEN (array de preguntas)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('E09 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('E09 · tipo examen, valor_puntos = 10 (suma de preguntas) (1)', () => { pm.expect(j.valor_puntos).to.eql(10); });",
+                  "  pm.collectionVariables.set('examen_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/actividades",
+            "description": "Crear EXAMEN (array de preguntas)\n\nEsperado: 201 · tipo examen, valor_puntos = 10 (suma de preguntas)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"curso_id\": \"{{curso_id}}\",\n  \"tipo\": \"examen\",\n  \"titulo\": \"Parcial 1 · Funciones\",\n  \"instrucciones\": \"60 minutos, 1 intento.\",\n  \"unidad\": 1,\n  \"corte\": \"parcial_1\",\n  \"categoria_ponderacion\": \"examenes\",\n  \"fecha_apertura\": \"{{ahora_menos_1h}}\",\n  \"fecha_limite\": \"{{en_2_dias}}\",\n  \"estado\": \"publicada\",\n  \"config_examen\": {\n    \"duracion_min\": 60,\n    \"intentos\": 1,\n    \"mezclar_preguntas\": false,\n    \"mostrar_resultados_al_cerrar\": true\n  },\n  \"preguntas\": [\n    {\n      \"tipo\": \"opcion_multiple\",\n      \"enunciado\": \"¿Cuál es la asíntota vertical de f(x) = (x + 2) / (x − 3)?\",\n      \"opciones\": [\n        \"x = 3\",\n        \"x = -2\",\n        \"y = 1\"\n      ],\n      \"respuesta_correcta\": \"x = 3\",\n      \"puntos\": 4\n    },\n    {\n      \"tipo\": \"abierta\",\n      \"enunciado\": \"Explica con tus palabras qué es una asíntota horizontal.\",\n      \"puntos\": 6\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "E10 · Cambiar el tipo de tarea a examen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('E10 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/actividades/{{tarea_id}}",
+            "description": "Cambiar el tipo de tarea a examen\n\nEsperado: 400 · No se puede cambiar el tipo; crea una actividad nueva",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"examen\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tareas y exámenes",
+      "item": [
+        {
+          "name": "F01 · Calendario: actividades de todas mis materias",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('F01 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('F01 · tarea y examen con mi_estado = pendiente (1)', () => { pm.expect(j.length).to.eql(2); });",
+                  "  pm.test('F01 · tarea y examen con mi_estado = pendiente (2)', () => { pm.expect(j.every(a => a.mi_estado === 'pendiente')).to.eql(true); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/actividades",
+            "description": "Calendario: actividades de todas mis materias\n\nEsperado: 200 · tarea y examen con mi_estado = pendiente"
+          }
+        },
+        {
+          "name": "F02 · Detalle de la materia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('F02 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('F02 · material publicado + actividades; el examen NO trae pregunta (1)', () => { pm.expect(j.material.length).to.eql(1); });",
+                  "  pm.test('F02 · material publicado + actividades; el examen NO trae pregunta (2)', () => { pm.expect(j.actividades.find(a => a.tipo === 'examen')).to.not.have.property('preguntas'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/cursos/{{curso_id}}",
+            "description": "Detalle de la materia\n\nEsperado: 200 · material publicado + actividades; el examen NO trae preguntas"
+          }
+        },
+        {
+          "name": "F03 · Marcar video visto al 80%",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('F03 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/cursos/{{curso_id}}/material/{{material_id}}/visto",
+            "description": "Marcar video visto al 80%\n\nEsperado: 200 · ok",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"porcentaje_visto\": 80\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "F04 · Entregar la tarea (PDF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('F04 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('F04 · estado entregada, a_tiempo true (1)', () => { pm.expect(j.estado).to.eql('entregada'); });",
+                  "  pm.test('F04 · estado entregada, a_tiempo true (2)', () => { pm.expect(j.a_tiempo).to.eql(true); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/actividades/{{tarea_id}}/entregas",
+            "description": "Entregar la tarea (PDF)\n\nEsperado: 201 · estado entregada, a_tiempo true",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"archivos\": [\n    {\n      \"nombre\": \"Problemario1_GarciaTejeda.pdf\",\n      \"url\": \"https://ejemplo.com/entregas/p1.pdf\",\n      \"tamano\": 2400000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "F05 · Iniciar el examen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('F05 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('F05 · entrega_id + preguntas SIN respuesta_correcta (1)', () => { pm.expect(j.preguntas.length).to.eql(2); });",
+                  "  pm.test('F05 · entrega_id + preguntas SIN respuesta_correcta (2)', () => { j.preguntas.forEach(p => pm.expect(p).to.not.have.property('respuesta_correcta')); });",
+                  "  pm.collectionVariables.set('entrega_examen_id', j.entrega_id);",
+                  "  pm.collectionVariables.set('p1', j.preguntas.find(p => p.tipo === 'opcion_multiple')._id);",
+                  "  pm.collectionVariables.set('p2', j.preguntas.find(p => p.tipo === 'abierta')._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/actividades/{{examen_id}}/intentos",
+            "description": "Iniciar el examen\n\nEsperado: 201 · entrega_id + preguntas SIN respuesta_correcta"
+          }
+        },
+        {
+          "name": "F06 · Iniciar de nuevo (recarga de página)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('F06 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('F06 · regresa el MISMO entrega_id (1)', () => { pm.expect(j.entrega_id).to.eql(pm.collectionVariables.get('entrega_examen_id')); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/actividades/{{examen_id}}/intentos",
+            "description": "Iniciar de nuevo (recarga de página)\n\nEsperado: 201 · regresa el MISMO entrega_id\n\nNota: No consume otro intento."
+          }
+        },
+        {
+          "name": "F07 · Enviar respuestas del examen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('F07 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('F07 · estado entregada (la abierta queda pendiente de calificar) (1)', () => { pm.expect(j.estado).to.eql('entregada'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_alumnos}}/alumnos/entregas/{{entrega_examen_id}}/enviar",
+            "description": "Enviar respuestas del examen\n\nEsperado: 200 · estado entregada (la abierta queda pendiente de calificar)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"respuestas\": [\n    {\n      \"pregunta_id\": \"{{p1}}\",\n      \"respuesta\": \"x = 3\"\n    },\n    {\n      \"pregunta_id\": \"{{p2}}\",\n      \"respuesta\": \"Es el valor al que tiende la función cuando x crece.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "F08 · Intentar el examen otra vez",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('F08 · status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/actividades/{{examen_id}}/intentos",
+            "description": "Intentar el examen otra vez\n\nEsperado: 409 · Ya usaste todos tus intentos"
+          }
+        },
+        {
+          "name": "F09 · Ver resultado antes de que cierre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('F09 · status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/entregas/{{entrega_examen_id}}/resultado",
+            "description": "Ver resultado antes de que cierre\n\nEsperado: 403 · Los resultados aún no están disponibles"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Calificaciones",
+      "item": [
+        {
+          "name": "G01 · Entregas de la tarea",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G01 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('entrega_tarea_id', j.datos[0]._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_docente}}/admin/entregas?actividad_id={{tarea_id}}",
+            "description": "Entregas de la tarea\n\nEsperado: 200 · 1 entrega"
+          }
+        },
+        {
+          "name": "G02 · Calificar con más puntos que el máximo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G02 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/entregas/{{entrega_tarea_id}}/calificar",
+            "description": "Calificar con más puntos que el máximo\n\nEsperado: 400 · El máximo es 10 puntos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"puntos\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "G03 · Calificar la tarea con rúbrica",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G03 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('G03 · puntos 9, estado calificada (1)', () => { pm.expect(j.estado).to.eql('calificada'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/entregas/{{entrega_tarea_id}}/calificar",
+            "description": "Calificar la tarea con rúbrica\n\nEsperado: 200 · puntos 9, estado calificada",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"puntos\": 9,\n  \"rubrica\": [\n    {\n      \"criterio\": \"Procedimiento\",\n      \"puntos\": 4,\n      \"maximo\": 4\n    },\n    {\n      \"criterio\": \"Resultado\",\n      \"puntos\": 3,\n      \"maximo\": 4\n    },\n    {\n      \"criterio\": \"Presentación\",\n      \"puntos\": 2,\n      \"maximo\": 2\n    }\n  ],\n  \"comentarios\": \"Buen procedimiento. Revisa el ejercicio 7.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "G04 · Calificar la pregunta abierta del examen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G04 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('G04 · puntos 9 (4 auto + 5 manual), calificada (1)', () => { pm.expect(j.puntos).to.eql(9); });",
+                  "  pm.test('G04 · puntos 9 (4 auto + 5 manual), calificada (2)', () => { pm.expect(j.estado).to.eql('calificada'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/entregas/{{entrega_examen_id}}/calificar",
+            "description": "Calificar la pregunta abierta del examen\n\nEsperado: 200 · puntos 9 (4 auto + 5 manual), calificada",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"respuestas\": [\n    {\n      \"pregunta_id\": \"{{p2}}\",\n      \"puntos_obtenidos\": 5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "G05 · Pasar lista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G05 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/cursos/{{curso_id}}/asistencias",
+            "description": "Pasar lista\n\nEsperado: 200 · registrados 1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{hoy}}\",\n  \"registros\": [\n    {\n      \"alumno_id\": \"{{alumno_id}}\",\n      \"estado\": \"presente\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "G06 · Libreta del curso",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G06 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('G06 · parcial_1 = 9 en borrador; asistencia 100 % (1)', () => { const p1 = j.inscripciones[0].calificaciones.find(c => c.corte === 'parcial_1'); pm.expect(p1.calificacion).to.eql(9); pm.expect(p1.estado).to.eql('borrador'); });",
+                  "  pm.collectionVariables.set('inscripcion_id', j.inscripciones[0]._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_docente}}/admin/cursos/{{curso_id}}/libreta",
+            "description": "Libreta del curso\n\nEsperado: 200 · parcial_1 = 9 en borrador; asistencia 100 %\n\nNota: Cálculo: tareas 9/10 (40 %) y exámenes 9/10 (50 %); participación sin datos se reparte → 9.0"
+          }
+        },
+        {
+          "name": "G07 · El alumno NO ve calificaciones en borrador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G07 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('G07 · calificaciones = [] (1)', () => { pm.expect(j[0].calificaciones.length).to.eql(0); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/calificaciones",
+            "description": "El alumno NO ve calificaciones en borrador\n\nEsperado: 200 · calificaciones = []"
+          }
+        },
+        {
+          "name": "G08 · Publicar Parcial 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G08 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('G08 · publicadas 1, en_riesgo 0 (1)', () => { pm.expect(j.publicadas).to.eql(1); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_docente}}/admin/cursos/{{curso_id}}/calificaciones/parcial_1/publicar",
+            "description": "Publicar Parcial 1\n\nEsperado: 200 · publicadas 1, en_riesgo 0"
+          }
+        },
+        {
+          "name": "G09 · El alumno ya ve el Parcial 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G09 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('G09 · parcial_1 = 9, publicada (1)', () => { pm.expect(j[0].calificaciones.find(c => c.corte === 'parcial_1').calificacion).to.eql(9); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/calificaciones",
+            "description": "El alumno ya ve el Parcial 1\n\nEsperado: 200 · parcial_1 = 9, publicada"
+          }
+        },
+        {
+          "name": "G10 · Docente cambia calificación ya publicada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G10 · status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/inscripciones/{{inscripcion_id}}/calificaciones/parcial_1",
+            "description": "Docente cambia calificación ya publicada\n\nEsperado: 403 · solo Control Escolar puede cambiarla",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"calificacion\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "G11 · Control Escolar corrige calificación publicada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('G11 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/inscripciones/{{inscripcion_id}}/calificaciones/parcial_1",
+            "description": "Control Escolar corrige calificación publicada\n\nEsperado: 200 · parcial_1 = 9.5; queda en bitácora",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"calificacion\": 9.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pagos",
+      "item": [
+        {
+          "name": "H01 · Transferencia: monto aplicado no cuadra con el total",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H01 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/pagos",
+            "description": "Transferencia: monto aplicado no cuadra con el total\n\nEsperado: 400 · La suma aplicada … no coincide",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alumno_id\": \"{{alumno_id}}\",\n  \"cargos\": [\n    {\n      \"cargo_id\": \"{{cargo_insc_id}}\",\n      \"monto_aplicado\": 3000\n    }\n  ],\n  \"metodo\": \"transferencia\",\n  \"monto\": 3050\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "H02 · Registrar transferencia (comprobante de WhatsApp)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H02 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('H02 · estado por_validar (1)', () => { pm.expect(j.estado).to.eql('por_validar'); });",
+                  "  pm.collectionVariables.set('pago_transf_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/pagos",
+            "description": "Registrar transferencia (comprobante de WhatsApp)\n\nEsperado: 201 · estado por_validar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alumno_id\": \"{{alumno_id}}\",\n  \"cargos\": [\n    {\n      \"cargo_id\": \"{{cargo_insc_id}}\",\n      \"monto_aplicado\": 3050\n    }\n  ],\n  \"metodo\": \"transferencia\",\n  \"monto\": 3050,\n  \"referencia\": \"{{matricula}} INSCRIPCION\",\n  \"comprobante_url\": \"https://ejemplo.com/comprobantes/c1.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "H03 · El alumno ve su cargo en revisión",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H03 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('H03 · inscripción en por_validar (1)', () => { pm.expect(j.find(x => x._id === pm.collectionVariables.get('cargo_insc_id')).estado).to.eql('por_validar'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/cargos",
+            "description": "El alumno ve su cargo en revisión\n\nEsperado: 200 · inscripción en por_validar"
+          }
+        },
+        {
+          "name": "H04 · Validar la transferencia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H04 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('H04 · estado validado, folio_recibo R-AAAA-NNNNN (1)', () => { pm.expect(j.estado).to.eql('validado'); });",
+                  "  pm.test('H04 · estado validado, folio_recibo R-AAAA-NNNNN (2)', () => { pm.expect(j.folio_recibo).to.match(/^R-\\d{4}-\\d{5}$/); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{host_admin}}/admin/pagos/{{pago_transf_id}}/validar",
+            "description": "Validar la transferencia\n\nEsperado: 200 · estado validado, folio_recibo R-AAAA-NNNNN"
+          }
+        },
+        {
+          "name": "H05 · Validar dos veces",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H05 · status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{host_admin}}/admin/pagos/{{pago_transf_id}}/validar",
+            "description": "Validar dos veces\n\nEsperado: 409 · El pago está validado"
+          }
+        },
+        {
+          "name": "H06 · Cargo de inscripción pagado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H06 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('H06 · estado pagado, saldo 0 (1)', () => { const x = j.find(x => x._id === pm.collectionVariables.get('cargo_insc_id')); pm.expect(x.estado).to.eql('pagado'); pm.expect(x.saldo).to.eql(0); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/cargos",
+            "description": "Cargo de inscripción pagado\n\nEsperado: 200 · estado pagado, saldo 0"
+          }
+        },
+        {
+          "name": "H07 · Admin crea cobro extra",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H07 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('cargo_cred_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/cargos",
+            "description": "Admin crea cobro extra\n\nEsperado: 201 · origen admin, pendiente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alumno_id\": \"{{alumno_id}}\",\n  \"concepto_id\": \"{{concepto_otro_id}}\",\n  \"descripcion\": \"Credencial y seguro escolar\",\n  \"monto\": 250,\n  \"fecha_vencimiento\": \"{{en_2_dias}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "H08 · Efectivo por más del saldo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H08 · status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/pagos",
+            "description": "Efectivo por más del saldo\n\nEsperado: 400 · excede su saldo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alumno_id\": \"{{alumno_id}}\",\n  \"cargos\": [\n    {\n      \"cargo_id\": \"{{cargo_cred_id}}\",\n      \"monto_aplicado\": 300\n    }\n  ],\n  \"metodo\": \"efectivo\",\n  \"monto\": 300\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "H09 · Cobro en efectivo (caja)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H09 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('H09 · estado validado directo + folio_recibo (1)', () => { pm.expect(j.estado).to.eql('validado'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/pagos",
+            "description": "Cobro en efectivo (caja)\n\nEsperado: 201 · estado validado directo + folio_recibo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alumno_id\": \"{{alumno_id}}\",\n  \"cargos\": [\n    {\n      \"cargo_id\": \"{{cargo_cred_id}}\",\n      \"monto_aplicado\": 250\n    }\n  ],\n  \"metodo\": \"efectivo\",\n  \"monto\": 250\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "H10 · Otro cobro extra",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H10 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('cargo_rep_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/cargos",
+            "description": "Otro cobro extra\n\nEsperado: 201 · pendiente",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alumno_id\": \"{{alumno_id}}\",\n  \"concepto_id\": \"{{concepto_otro_id}}\",\n  \"descripcion\": \"Reposición de credencial\",\n  \"monto\": 100,\n  \"fecha_vencimiento\": \"{{en_2_dias}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "H11 · Transferencia de la reposición",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H11 · status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('pago_rep_id', j._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/pagos",
+            "description": "Transferencia de la reposición\n\nEsperado: 201 · por_validar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alumno_id\": \"{{alumno_id}}\",\n  \"cargos\": [\n    {\n      \"cargo_id\": \"{{cargo_rep_id}}\",\n      \"monto_aplicado\": 100\n    }\n  ],\n  \"metodo\": \"transferencia\",\n  \"monto\": 100,\n  \"referencia\": \"{{matricula}} REPOSICION\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "H12 · Rechazar transferencia (no llegó al banco)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H12 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/pagos/{{pago_rep_id}}/rechazar",
+            "description": "Rechazar transferencia (no llegó al banco)\n\nEsperado: 200 · estado rechazado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"No se encontró el depósito\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "H13 · El cargo regresa a pendiente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('H13 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('H13 · reposición en pendiente (1)', () => { pm.expect(j.find(x => x._id === pm.collectionVariables.get('cargo_rep_id')).estado).to.eql('pendiente'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/cargos",
+            "description": "El cargo regresa a pendiente\n\nEsperado: 200 · reposición en pendiente"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Avisos",
+      "item": [
+        {
+          "name": "I01 · Aviso general a alumnos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('I01 · status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/avisos",
+            "description": "Aviso general a alumnos\n\nEsperado: 201 · estado publicado, autor = admin",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Entrega de boletas\",\n  \"mensaje\": \"Las boletas del primer parcial ya están disponibles.\",\n  \"destinatarios\": {\n    \"alcance\": \"alumnos\"\n  },\n  \"prioridad\": \"alta\",\n  \"estado\": \"publicado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "I02 · Docente intenta aviso a toda la escuela",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('I02 · status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/avisos",
+            "description": "Docente intenta aviso a toda la escuela\n\nEsperado: 403 · Los docentes solo pueden enviar avisos a sus cursos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"X\",\n  \"mensaje\": \"X\",\n  \"destinatarios\": {\n    \"alcance\": \"alumnos\"\n  },\n  \"estado\": \"publicado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "I03 · Docente: aviso a su curso",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('I03 · status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_docente}}/admin/avisos",
+            "description": "Docente: aviso a su curso\n\nEsperado: 201 · alcance curso",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Clase del viernes\",\n  \"mensaje\": \"La clase será en el aula virtual de siempre.\",\n  \"destinatarios\": {\n    \"alcance\": \"curso\",\n    \"ids\": [\n      \"{{curso_id}}\"\n    ]\n  },\n  \"prioridad\": \"media\",\n  \"estado\": \"publicado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "I04 · El alumno ve ambos avisos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('I04 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('I04 · 2 avisos o más (1)', () => { pm.expect(j.length).to.be.at.least(2); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/avisos",
+            "description": "El alumno ve ambos avisos\n\nEsperado: 200 · 2 avisos o más"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ficha y bitácora",
+      "item": [
+        {
+          "name": "J01 · Ficha del estudiante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('J01 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('J01 · inscripciones, cargos, pagos; totales.pagado = 3300 (1)', () => { pm.expect(j.totales.pagado).to.eql(3300); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_admin}}/admin/alumnos/{{alumno_id}}",
+            "description": "Ficha del estudiante\n\nEsperado: 200 · inscripciones, cargos, pagos; totales.pagado = 3300"
+          }
+        },
+        {
+          "name": "J02 · Historial (bitácora) del alumno",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('J02 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_admin}}/admin/alumnos/{{alumno_id}}/historial",
+            "description": "Historial (bitácora) del alumno\n\nEsperado: 200 · documento_rechazado, aspirante_aceptado, pago_validado, calificacion_corregida…"
+          }
+        },
+        {
+          "name": "J03 · Admin corrige expediente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('J03 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/alumnos/{{alumno_id}}",
+            "description": "Admin corrige expediente\n\nEsperado: 200 · cambio guardado + bitácora con antes/después",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"medios_contacto\": {\n    \"telefono\": \"5500000000\",\n    \"email\": \"aspirante{{run}}@kairos.test\"\n  },\n  \"motivo\": \"Cambio de número\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "J04 · Intentar cambiar matrícula/estado por el body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('J04 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('J04 · matrícula y estado NO cambian (lista blanca) (1)', () => { pm.expect(j.matricula).to.eql(pm.collectionVariables.get('matricula')); });",
+                  "  pm.test('J04 · matrícula y estado NO cambian (lista blanca) (2)', () => { pm.expect(j.estado).to.eql('estudiante'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/alumnos/{{alumno_id}}",
+            "description": "Intentar cambiar matrícula/estado por el body\n\nEsperado: 200 · matrícula y estado NO cambian (lista blanca)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matricula\": \"A0000\",\n  \"estado\": \"egresado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Seguridad",
+      "item": [
+        {
+          "name": "K01 · Cookie de admin contra el portal de alumnos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('K01 · status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_admin}}/alumnos/expediente",
+            "description": "Cookie de admin contra el portal de alumnos\n\nEsperado: 401 · Sesión inválida o expirada"
+          }
+        },
+        {
+          "name": "K02 · Cookie de alumno contra el portal admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('K02 · status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/admin/periodos",
+            "description": "Cookie de alumno contra el portal admin\n\nEsperado: 401 · Sesión inválida o expirada"
+          }
+        },
+        {
+          "name": "K03 · Intento de NoSQL injection en filtros",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('K03 · status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_admin}}/admin/periodos?estado[$ne]=x",
+            "description": "Intento de NoSQL injection en filtros\n\nEsperado: 200 · el filtro se ignora (no se ejecuta $ne)"
+          }
+        },
+        {
+          "name": "K04 · Alumno pide un curso donde no está inscrito",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('K04 · status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/cursos/{{materia_id}}",
+            "description": "Alumno pide un curso donde no está inscrito\n\nEsperado: 403 · No estás inscrito en este curso"
+          }
+        },
+        {
+          "name": "K05 · Logout del docente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('K05 · status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_docente}}/admin/auth/logout",
+            "description": "Logout del docente\n\nEsperado: 204 · cookies borradas; sesiones revocadas"
+          }
+        },
+        {
+          "name": "K06 · Usar el sistema después del logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('K06 · status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_docente}}/admin/auth/me",
+            "description": "Usar el sistema después del logout\n\nEsperado: 401 · No autenticado"
+          }
+        },
+        {
+          "name": "K07 · Refrescar después del logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('K07 · status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_docente}}/admin/auth/refresh",
+            "description": "Refrescar después del logout\n\nEsperado: 401 · No autenticado"
+          }
+        },
+        {
+          "name": "K08 · Fuerza bruta: 6 intentos fallidos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "const n = Number(pm.collectionVariables.get('k08'));",
+                  "if (n < 6) {",
+                  "  pm.test('K08 · intento ' + n + ' rechazado (401)', () => pm.response.to.have.status(401));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.test('K08 · 6.º intento bloqueado (429)', () => pm.response.to.have.status(429));",
+                  "  pm.collectionVariables.set('k08', 0);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = Number(pm.collectionVariables.get('k08') || 0) + 1; pm.collectionVariables.set('k08', n);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{host_admin}}/admin/auth/login",
+            "description": "Fuerza bruta: 6 intentos fallidos\n\nEsperado: 429 · Demasiados intentos (en el 6.º)\n\nNota: En el Runner se repite sola 6 veces. Manual: envíala 6 veces seguidas.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"nadie{{run}}@kairos.test\",\n  \"password\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cierre",
+      "item": [
+        {
+          "name": "L01 · Cerrar el periodo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('L01 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('L01 · cursos_cerrados 1 (1)', () => { pm.expect(j.cursos_cerrados).to.eql(1); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_admin}}/admin/periodos/{{periodo_id}}/cerrar",
+            "description": "Cerrar el periodo\n\nEsperado: 200 · cursos_cerrados 1"
+          }
+        },
+        {
+          "name": "L02 · Kárdex: materia aprobada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('L02 · status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('L02 · estado aprobada, calificacion_final 9.5 (1)', () => { pm.expect(j[0].estado).to.eql('aprobada'); });",
+                  "  pm.test('L02 · estado aprobada, calificacion_final 9.5 (2)', () => { pm.expect(j[0].calificacion_final).to.eql(9.5); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{host_alumnos}}/alumnos/calificaciones",
+            "description": "Kárdex: materia aprobada\n\nEsperado: 200 · estado aprobada, calificacion_final 9.5"
+          }
+        },
+        {
+          "name": "L03 · Cerrar dos veces",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let j = {};",
+                  "try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('L03 · status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{host_admin}}/admin/periodos/{{periodo_id}}/cerrar",
+            "description": "Cerrar dos veces\n\nEsperado: 409 · El periodo ya está cerrado"
+          }
+        }
+      ]
+    }
+  ]
+}
