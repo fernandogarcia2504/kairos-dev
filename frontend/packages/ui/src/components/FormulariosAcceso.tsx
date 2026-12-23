@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from './Button';
 import { Campo, Input } from './Field';
@@ -14,10 +14,13 @@ export function FormularioLogin({
   placeholderUsuario,
   tipoUsuario = 'text',
   onEntrar,
+  ayuda,
 }: {
   etiquetaUsuario: string;
   placeholderUsuario: string;
   tipoUsuario?: 'text' | 'email';
+  /** Texto bajo el botón (p. ej. qué hacer si olvidó su contraseña). */
+  ayuda?: ReactNode;
   onEntrar: (usuario: string, password: string) => Promise<unknown>;
 }) {
   const [usuario, setUsuario] = useState('');
@@ -88,6 +91,7 @@ export function FormularioLogin({
         <Button type="submit" tamano="lg" ancho cargando={enviando}>
           Iniciar sesión
         </Button>
+        {ayuda && <div className="text-center text-pequeno text-texto-2">{ayuda}</div>}
       </motion.form>
     </PantallaAcceso>
   );

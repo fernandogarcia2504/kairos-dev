@@ -6,19 +6,19 @@ import { Alerta, Button, Card, Chip, EncabezadoPagina, EstadoError, MenuAcciones
 import { Migas } from '@/shared/Migas';
 import { nombreNivel } from '@/shared/escolar';
 import { domicilio, fechaNacimiento, telefono } from '@/features/estudiantes/components/Piezas';
-import { DOCUMENTO, ESTADO_SOLICITUD, useAspirante, useHistorial, type AspiranteDetalle } from './api';
+import { DOCUMENTO, chipEstado, esEstadoManual, useAspirante, useHistorial, type AspiranteDetalle } from './api';
 import { VisorDocumento } from './components/VisorDocumento';
-import { ModalAceptar, ModalCredenciales, ModalRechazarDocumento, ModalRechazarSolicitud } from './components/Modales';
+import { ModalAceptar, ModalCambiarEstado, ModalCredenciales, ModalRechazarDocumento, ModalRechazarSolicitud } from './components/Modales';
 
 const CHIP_DOC: Record<string, { t: string; c: EstadoChip }> = { aceptado: { t: 'Aceptado', c: 'exito' }, rechazado: { t: 'Rechazado', c: 'peligro' }, pendiente: { t: 'Por revisar', c: 'advertencia' }, falta: { t: 'Sin subir', c: 'contorno' } };
 
 function estadoVisible(a: AspiranteDetalle) {
   const s = a.solicitud.estado;
-  if (['aceptada', 'rechazada', 'lista', 'con_observaciones'].includes(s)) return s as keyof typeof ESTADO_SOLICITUD;
+  if (['aceptada', 'rechazada', 'lista', 'con_observaciones'].includes(s) || esEstadoManual(s)) return s;
   return a.documentos.some((d) => d.url && d.estado === 'pendiente') ? 'por_revisar' : 'incompleto';
 }
 
-const ACCION_COLOR: Record<string, string> = { documento_rechazado: 'bg-peligro', documento_aceptado: 'bg-marca', aspirante_aceptado: 'bg-marca', aspirante_rechazado: 'bg-peligro', credenciales_generadas: 'bg-info' };
+const ACCION_COLOR: Record<string, string> = { documento_rechazado: 'bg-peligro', documento_aceptado: 'bg-marca', aspirante_aceptado: 'bg-marca', aspirante_rechazado: 'bg-peligro', credenciales_generadas: 'bg-info', solicitud_estado_cambiado: 'bg-advertencia', condiciones_aceptadas: 'bg-info' };
 
 function Dato({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
   return (
@@ -40,6 +40,7 @@ export default function AspirantePage() {
   const [aceptar, setAceptar] = useState(params.get('aceptar') === '1');
   const [claves, setClaves] = useState(false);
   const [rechazarSol, setRechazarSol] = useState(false);
+  const [cambiarEstado, setCambiarEstado] = useState(false);
 
   // Abre primero el documento que espera revisión
   useEffect(() => {
@@ -78,6 +79,7 @@ export default function AspirantePage() {
               <MenuAcciones
                 opciones={[
                   { texto: a.tiene_claves ? 'Regenerar claves de acceso' : 'Generar claves de acceso', onClick: () => setClaves(true) },
+                  { texto: 'Cambiar estado (en espera…)', onClick: () => setCambiarEstado(true) },
                   { texto: 'Rechazar solicitud', peligro: true, onClick: () => setRechazarSol(true) },
                 ]}
               />
@@ -87,8 +89,8 @@ export default function AspirantePage() {
       />
       {a && est && (
         <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="-mt-2 flex flex-wrap gap-2">
-          <Chip estado={ESTADO_SOLICITUD[est].c}>{ESTADO_SOLICITUD[est].t}</Chip>
-          <Chip estado="neutro">Pide {nombreNivel(a.solicitud.nivel_solicitado ?? 1)}</Chip>
+          <Chip estado={chipEstado(est, null, a.estado_info).c}>{chipEstado(est, null, a.estado_info).t}</Chip>
+          <Chip estado="neutro">{nombreNivel(1)} · nuevo ingreso</Chip>
           <Chip estado="contorno">Registro {formato.fecha(a.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}</Chip>
         </motion.div>
       )}
@@ -104,6 +106,14 @@ export default function AspirantePage() {
       )}
       {a?.solicitud.estado === 'aceptada' && <Alerta tipo="exito">Aspirante aceptado el {formato.fechaLarga(a.solicitud.fecha_aceptacion!)}. Su expediente ya está en Estudiantes.</Alerta>}
       {a?.solicitud.estado === 'rechazada' && <Alerta tipo="peligro">Solicitud rechazada: {a.solicitud.motivo_rechazo}</Alerta>}
+      {a && !procesado && esEstadoManual(a.solicitud.estado) && a.solicitud.motivo_estado && (
+        <Alerta tipo="advertencia">
+          {chipEstado(a.solicitud.estado, null, a.estado_info).t}: {a.solicitud.motivo_estado}
+        </Alerta>
+      )}
+      {a && !procesado && a.condiciones_vigentes === false && (
+        <Alerta tipo="info">El aspirante aún no acepta las condiciones de inscripción vigentes; no se podrá aceptar hasta que lo haga desde su portal.</Alerta>
+      )}
 
       {!a ? (
         <div className="grid grid-cols-[358px_minmax(0,1fr)] gap-4">
@@ -206,6 +216,7 @@ export default function AspirantePage() {
           <ModalAceptar abierto={aceptar} onCerrar={() => (setAceptar(false), params.get('aceptar') && setParams({}, { replace: true }))} aspirante={a} />
           <ModalCredenciales abierto={claves} onCerrar={() => setClaves(false)} aspirante={a} />
           <ModalRechazarSolicitud abierto={rechazarSol} onCerrar={() => setRechazarSol(false)} aspirante={a} />
+          <ModalCambiarEstado abierto={cambiarEstado} onCerrar={() => setCambiarEstado(false)} aspirante={a} />
         </>
       )}
     </Pagina>

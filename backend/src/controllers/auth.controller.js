@@ -7,7 +7,7 @@ const crearAuthController = (portal) => ({
     res.json(await auth.login(portal, req.body.usuario, req.body.password, res));
   },
   async refrescar(req, res) {
-    res.json(await auth.refrescar(portal, req.cookies?.[COOKIE_REFRESH], res));
+    res.json(await auth.refrescar(portal, req.cookies?.[COOKIE_REFRESH(portal)], res));
   },
   async logout(req, res) {
     await auth.logout(portal, req.user.id, res);

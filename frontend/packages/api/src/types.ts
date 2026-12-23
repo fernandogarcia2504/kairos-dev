@@ -9,7 +9,10 @@ export interface Paginado<T> {
   paginas: number;
 }
 
-export type Rol = 'aspirante' | 'estudiante' | 'admin' | 'docente';
+/** baja_temporal y egresado entran al portal de alumnos solo a consulta. */
+export type Rol = 'aspirante' | 'estudiante' | 'baja_temporal' | 'egresado' | 'admin' | 'docente';
+export type EstadoAlumno = 'aspirante' | 'estudiante' | 'baja_temporal' | 'baja' | 'egresado';
+export const ROLES_CONSULTA: Rol[] = ['baja_temporal', 'egresado'];
 
 export interface Perfil {
   id: Id;
@@ -24,7 +27,34 @@ export interface Perfil {
 
 export type TipoDocumento = 'acta' | 'curp' | 'certificado_secundaria' | 'comprobante_domicilio' | 'fotografia' | 'id_tutor';
 export type EstadoDocumento = 'pendiente' | 'aceptado' | 'rechazado';
-export type EstadoSolicitud = 'registrada' | 'en_revision' | 'con_observaciones' | 'lista' | 'aceptada' | 'rechazada';
+/** Estados del sistema. Además puede haber estados configurables por Control Escolar (RF07), por eso se admite cualquier clave. */
+export type EstadoSolicitudSistema = 'registrada' | 'en_revision' | 'con_observaciones' | 'lista' | 'en_espera' | 'aceptada' | 'rechazada';
+export type EstadoSolicitud = EstadoSolicitudSistema | (string & {});
+
+/** Estado de admisión del catálogo (sistema o configurable). */
+export interface EstadoAdmision {
+  _id?: Id;
+  clave: string;
+  nombre: string;
+  descripcion?: string;
+  mensaje_aspirante?: string;
+  color: 'neutro' | 'info' | 'advertencia' | 'exito' | 'peligro';
+  orden?: number;
+  sistema: boolean;
+  automatico?: boolean;
+  activo: boolean;
+}
+
+export type TipoMovimiento = 'baja_temporal' | 'baja_definitiva' | 'reingreso' | 'reincorporacion' | 'egreso';
+export interface Movimiento {
+  tipo: TipoMovimiento;
+  estado_anterior?: string;
+  estado_nuevo?: string;
+  motivo?: string;
+  fecha: Fecha;
+  grupo_id?: Id;
+  registrado_por?: Id;
+}
 
 export interface Documento {
   tipo: TipoDocumento;
@@ -50,7 +80,7 @@ export interface Domicilio {
 
 export interface Alumno {
   _id: Id;
-  estado: 'aspirante' | 'estudiante' | 'baja' | 'egresado';
+  estado: EstadoAlumno;
   folio: string;
   matricula?: string;
   nombre_completo: string;
@@ -66,14 +96,21 @@ export interface Alumno {
     aceptado_por?: Id;
     fecha_aceptacion?: Fecha;
     motivo_rechazo?: string;
+    fecha_rechazo?: Fecha;
+    motivo_estado?: string;
+    condiciones?: { version?: string; fecha_aceptacion?: Fecha };
   };
+  privacidad?: { version?: string; fecha_aceptacion?: Fecha };
   academico?: {
     nivel_actual?: number;
     grupo_actual_id?: Id | Grupo;
     periodo_actual_id?: Id | Periodo;
+    periodo_ingreso_id?: Id | Periodo;
     fecha_ingreso?: Fecha;
     nivel_ingreso?: number;
   };
+  movimientos?: Movimiento[];
+  egreso?: { fecha?: Fecha; registrado_por?: Id; observaciones?: string };
   createdAt?: Fecha;
 }
 
@@ -285,6 +322,40 @@ export interface ConceptoPago {
   activo: boolean;
 }
 
+export type AlcanceAviso =
+  | 'comunidad' | 'alumnos' | 'aspirantes' | 'docentes' | 'tutores' | 'grupo' | 'curso'
+  | 'periodo' | 'semestre' | 'situacion' | 'nuevo_ingreso' | 'egresados';
+export type SituacionAviso = 'estudiante' | 'baja_temporal' | 'egresado';
+
+export type EstadoReinscripcion = 'solicitada' | 'aprobada' | 'rechazada' | 'registrada' | 'cancelada';
+export interface VerificacionReinscripcion {
+  cumple: boolean;
+  adeudos_vencidos: number;
+  monto_adeudo_vencido: number;
+  materias_cursando: number;
+  materias_reprobadas: number;
+  max_reprobadas: number;
+  motivos: string[];
+  fecha?: Fecha;
+}
+export interface Reinscripcion {
+  _id: Id;
+  alumno_id: Id | Pick<Alumno, '_id' | 'nombre_completo' | 'matricula' | 'academico'>;
+  periodo_origen_id?: Id | Pick<Periodo, '_id' | 'nombre' | 'ciclo'>;
+  periodo_destino_id: Id | Pick<Periodo, '_id' | 'nombre' | 'ciclo' | 'fecha_inicio'>;
+  nivel_origen?: number;
+  nivel_destino?: number;
+  estado: EstadoReinscripcion;
+  verificacion?: VerificacionReinscripcion;
+  verificacion_actual?: VerificacionReinscripcion;
+  comentario_alumno?: string;
+  motivo_rechazo?: string;
+  fecha_revision?: Fecha;
+  grupo_id?: Id | Pick<Grupo, '_id' | 'nombre' | 'nivel'>;
+  fecha_registro?: Fecha;
+  createdAt: Fecha;
+}
+
 export interface Aviso {
   _id: Id;
   titulo: string;
@@ -295,7 +366,7 @@ export interface Aviso {
   total_enterados?: number;
   /** Solo en el portal de alumnos: si el alumno actual ya reaccionó */
   yo_enterado?: boolean;
-  destinatarios: { alcance: 'comunidad' | 'alumnos' | 'docentes' | 'tutores' | 'grupo' | 'curso'; ids: Id[] };
+  destinatarios: { alcance: AlcanceAviso; ids: Id[]; niveles?: number[]; situaciones?: SituacionAviso[] };
   prioridad: 'alta' | 'media' | 'informativo';
   estado: 'borrador' | 'programado' | 'publicado' | 'vencido';
   fecha_publicacion?: Fecha;

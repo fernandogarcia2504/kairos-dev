@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { Avatar, Buscador, Button, Card, Chip, EncabezadoPagina, EncabezadoTabla, Escalonado, EstadoError, EstadoVacio, KpiCard, Pagina, Segmentado, Select, Skeleton, aparecer, avisar, cn } from '@kairos/ui';
+import { Avatar, Buscador, Button, Card, Chip, EncabezadoPagina, EncabezadoTabla, Escalonado, EstadoError, EstadoVacio, KpiCard, Pagina, Segmentado, Select, Skeleton, aparecer, avisar, cn, escalonado } from '@kairos/ui';
 import { descargarCsv, horarioCorto, nombreNivel } from '@/shared/escolar';
 import { useTablero, type CursoTabla } from './api';
 import { estadoCurso } from './estado';
@@ -227,12 +227,12 @@ export default function CursosPage() {
           </div>
           {porNivel.length === 0 ? (
             <EstadoVacio
-              titulo={cursos.length ? 'Ningún curso coincide con los filtros' : 'Aún no hay cursos en este periodo'}
-              descripcion={cursos.length ? 'Prueba con otro semestre, docente o búsqueda.' : 'Crea el primero con “Nuevo curso”.'}
-              accion={!cursos.length ? <Button onClick={() => setNuevo(true)}>+ Nuevo curso</Button> : undefined}
+              titulo={!q.data?.periodo ? 'No hay un periodo activo ni planeado' : cursos.length ? 'Ningún curso coincide con los filtros' : 'Aún no hay cursos en este periodo'}
+              descripcion={!q.data?.periodo ? 'Genera los semestres del ciclo en Catálogos → Periodos.' : cursos.length ? 'Prueba con otro semestre, docente o búsqueda.' : 'Crea el primero con “Nuevo curso”.'}
+              accion={!q.data?.periodo ? <Button onClick={() => navegar('/catalogos?tab=periodos')}>Ir a Periodos</Button> : !cursos.length ? <Button onClick={() => setNuevo(true)}>+ Nuevo curso</Button> : undefined}
             />
           ) : (
-            <motion.div layout className="flex flex-col gap-6">
+            <motion.div layout initial="inicial" animate="visible" variants={escalonado} className="flex flex-col gap-6">
               {porNivel.map(([n, lista]) => (
                 <Seccion key={n} nivel={n} cursos={lista} />
               ))}

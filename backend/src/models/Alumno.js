@@ -54,21 +54,60 @@ const alumnoSchema = new Schema(
 
     documentos: [documentoSchema],
 
+    // Aviso de privacidad aceptado al registrarse desde la landing (RNF2, LFPDPPP).
+    privacidad: {
+      version: String,
+      fecha_aceptacion: Date,
+      ip: String,
+    },
+
     solicitud: {
       nivel_solicitado: Number,
-      estado: { type: String, enum: C.ESTADOS_SOLICITUD, default: 'registrada' },
+      // Clave de un estado de admisión: los del sistema (constantes) o uno configurable (colección estados_admision).
+      // Se valida en services/estadosAdmision.service.js, no con enum, porque el catálogo es configurable (RF07).
+      estado: { type: String, default: 'registrada', trim: true },
       fecha_envio: Date,
       aceptado_por: { type: Types.ObjectId, ref: 'Personal' },
       fecha_aceptacion: Date,
       motivo_rechazo: String,
+      fecha_rechazo: Date,
+      // Motivo del último cambio manual de estado (en espera o estado configurable)
+      motivo_estado: String,
+      // Condiciones de inscripción aceptadas por el aspirante (HU05)
+      condiciones: {
+        version: String,
+        fecha_aceptacion: Date,
+        ip: String,
+      },
     },
 
     academico: {
       nivel_actual: Number,
       grupo_actual_id: { type: Types.ObjectId, ref: 'Grupo', index: true },
       periodo_actual_id: { type: Types.ObjectId, ref: 'Periodo' },
+      periodo_ingreso_id: { type: Types.ObjectId, ref: 'Periodo' }, // para el segmento "nuevo ingreso" (RF16)
       fecha_ingreso: Date,
       nivel_ingreso: Number,
+    },
+
+    // Bajas, reingresos, reincorporaciones y egreso (RF19, HU23). No se borran: forman parte del expediente (RF11).
+    movimientos: [
+      {
+        _id: false,
+        tipo: { type: String, enum: C.TIPOS_MOVIMIENTO, required: true },
+        estado_anterior: String,
+        estado_nuevo: String,
+        motivo: String,
+        fecha: { type: Date, default: Date.now },
+        grupo_id: { type: Types.ObjectId, ref: 'Grupo' },
+        registrado_por: { type: Types.ObjectId, ref: 'Personal' },
+      },
+    ],
+
+    egreso: {
+      fecha: Date,
+      registrado_por: { type: Types.ObjectId, ref: 'Personal' },
+      observaciones: String,
     },
 
     acceso: {

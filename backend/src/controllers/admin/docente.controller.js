@@ -104,7 +104,7 @@ module.exports = {
 
   // El maestro organiza el temario de su curso (unidades). La estructura del curso la sigue controlando admin.
   async guardarUnidades(req, res) {
-    const curso = await asegurarDocenteDelCurso(req.user, req.params.id);
+    const curso = await asegurarDocenteDelCurso(req.user, req.params.id, { editar: true });
     const unidades = Array.isArray(req.body?.unidades) ? req.body.unidades : null;
     if (!unidades) throw AppError.badRequest('Envía unidades');
     curso.unidades = unidades.slice(0, 30).map((u, i) => ({

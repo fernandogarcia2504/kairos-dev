@@ -2,13 +2,16 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { motion } from 'motion/react';
 import { ApiError, formato, type Corte } from '@kairos/api';
-import { Alerta, Button, Card, Chip, EncabezadoPagina, EncabezadoTabla, EstadoError, Input, MenuAcciones, Modal, Pagina, ProgressBar, Radio, Skeleton, avisar, cn, type EstadoChip } from '@kairos/ui';
+import { Alerta, Button, Card, Modal, Chip, EncabezadoPagina, EncabezadoTabla, EstadoError, MenuAcciones, Pagina, ProgressBar, Skeleton, avisar, cn, type EstadoChip } from '@kairos/ui';
 import { nombreNivel } from '@/shared/escolar';
 import { ModalRegistrarPago } from '@/features/pagos/components/ModalRegistrarPago';
 import { useValidarPago } from '@/features/pagos/api';
-import { useCambiarEstado, useFicha, type InscripcionFicha } from './api';
+import { ESTADO_ALUMNO, grupoHistorico, useFicha, useRestablecerPassword, type InscripcionFicha } from './api';
+import { ModalCambiarGrupo } from './components/ModalCambiarGrupo';
+import { ModalEgreso, ModalMovimiento } from './components/ModalMovimiento';
 import { Caja, Dato, Foto, Identificador, domicilio, fechaNacimiento, telefono } from './components/Piezas';
 import { ModalEditarExpediente } from './components/ModalEditarExpediente';
+import { ModalAsignarGrupo } from './components/ModalAsignarGrupo';
 import { imprimirKardex } from './kardex';
 
 const DOC: Record<string, string> = { acta: 'Acta de nacimiento', curp: 'CURP impresa', certificado_secundaria: 'Certificado de secundaria', comprobante_domicilio: 'Comprobante de domicilio', fotografia: 'Fotografía', id_tutor: 'INE del tutor' };
@@ -31,12 +34,15 @@ export default function EstudiantePage() {
   const navegar = useNavigate();
   const q = useFicha(id);
   const validar = useValidarPago();
-  const cambiarEstado = useCambiarEstado(id);
   const [editar, setEditar] = useState<'personales' | 'contacto' | null>(null);
   const [pago, setPago] = useState(false);
-  const [baja, setBaja] = useState(false);
-  const [nuevoEstado, setNuevoEstado] = useState<'baja' | 'egresado' | 'estudiante'>('baja');
-  const [motivo, setMotivo] = useState('');
+  const [movimiento, setMovimiento] = useState(false);
+  const [egreso, setEgreso] = useState(false);
+  const [asignarGrupo, setAsignarGrupo] = useState(false);
+  const [cambiarGrupo, setCambiarGrupo] = useState(false);
+  const restablecer = useRestablecerPassword(id);
+  const [claves, setClaves] = useState<{ username: string; password_temporal: string } | null>(null);
+  const [confirmarClave, setConfirmarClave] = useState(false);
 
   const f = q.data;
   const a = f?.alumno;
@@ -59,18 +65,6 @@ export default function EstudiantePage() {
   const docsOk = a?.documentos.filter((d) => d.estado === 'aceptado').length ?? 0;
   const nivel = a?.academico?.nivel_actual ?? 1;
 
-  async function confirmarEstado() {
-    if (motivo.trim().length < 3) return;
-    try {
-      await cambiarEstado.mutateAsync({ estado: nuevoEstado, motivo: motivo.trim() });
-      avisar.exito(nuevoEstado === 'baja' ? 'Alumno dado de baja' : nuevoEstado === 'egresado' ? 'Alumno marcado como egresado' : 'Alumno reactivado', nuevoEstado === 'estudiante' ? undefined : 'Ya no puede entrar al portal.');
-      setBaja(false);
-      setMotivo('');
-    } catch (e) {
-      avisar.error('No se pudo cambiar el estado', e instanceof ApiError ? e.message : undefined);
-    }
-  }
-
   return (
     <Pagina>
       <EncabezadoPagina
@@ -83,14 +77,12 @@ export default function EstudiantePage() {
               </Button>
               <MenuAcciones
                 opciones={[
+                  ...(a.estado === 'estudiante' ? [{ texto: 'Cambiar de salón', onClick: () => setCambiarGrupo(true) }] : []),
                   { texto: 'Registrar pago', onClick: () => setPago(true) },
                   { texto: 'Descargar kárdex', onClick: () => f && !imprimirKardex(f) && avisar.error('Permite las ventanas emergentes para descargar el kárdex') },
-                  ...(a.estado === 'estudiante'
-                    ? [
-                        { texto: 'Marcar como egresado', onClick: () => (setNuevoEstado('egresado'), setBaja(true)) },
-                        { texto: 'Dar de baja', peligro: true, onClick: () => (setNuevoEstado('baja'), setBaja(true)) },
-                      ]
-                    : [{ texto: 'Reactivar alumno', onClick: () => (setNuevoEstado('estudiante'), setBaja(true)) }]),
+                  ...(a.estado !== 'baja' ? [{ texto: 'Restablecer contraseña', onClick: () => setConfirmarClave(true) }] : []),
+                  ...(a.estado !== 'egresado' ? [{ texto: a.estado === 'estudiante' ? 'Baja temporal o definitiva' : a.estado === 'baja' ? 'Reincorporar' : 'Reingreso o baja definitiva', onClick: () => setMovimiento(true) }] : []),
+                  ...(a.estado === 'estudiante' ? [{ texto: 'Registrar egreso', onClick: () => setEgreso(true) }] : []),
                 ]}
               />
             </>
@@ -108,14 +100,36 @@ export default function EstudiantePage() {
         </div>
       ) : (
         <>
-          {a.estado !== 'estudiante' && <Alerta tipo="advertencia">Este alumno está {a.estado === 'baja' ? 'dado de baja' : 'egresado'}; no puede entrar al portal.</Alerta>}
+          {a.estado === 'estudiante' && (!a.academico?.grupo_actual_id || grupoHistorico(a.academico.grupo_actual_id)) && (
+            <Alerta tipo="advertencia">
+              <span className="flex items-center justify-between gap-4">
+                <span>
+                  {a.academico?.grupo_actual_id
+                    ? `Su grupo ${a.academico.grupo_actual_id.nombre} es de un periodo cerrado (${a.academico.grupo_actual_id.periodo_id?.nombre ?? 'histórico'}): no tiene salón actual.`
+                    : 'Sin grupo: no está inscrito en ningún curso.'}
+                </span>
+                <Button tamano="sm" onClick={() => setAsignarGrupo(true)}>
+                  Asignar grupo
+                </Button>
+              </span>
+            </Alerta>
+          )}
+          {a.estado === 'baja' && <Alerta tipo="advertencia">Baja definitiva: no puede entrar al portal. Solo puede volver por reincorporación.</Alerta>}
+          {(a.estado === 'baja_temporal' || a.estado === 'egresado') && (
+            <Alerta tipo="info">{a.estado === 'egresado' ? `Egresado${a.egreso?.fecha ? ` el ${formato.fechaLarga(a.egreso.fecha)}` : ''}` : 'Baja temporal'}: solo puede consultar su expediente, calificaciones, pagos y avisos.</Alerta>
+          )}
           <Card padding="p-6" className="flex items-center gap-6">
             <Foto alumno={a} />
             <div className="flex min-w-0 flex-1 flex-col gap-3">
               <div className="flex gap-2">
-                <Chip estado={a.estado === 'estudiante' ? 'exito' : 'neutro'}>{a.estado === 'estudiante' ? 'Inscrito' : a.estado === 'baja' ? 'Baja' : 'Egresado'}</Chip>
+                <Chip estado={ESTADO_ALUMNO[a.estado].c}>{ESTADO_ALUMNO[a.estado].t}</Chip>
                 <Chip estado="neutro">{nombreNivel(a.academico?.nivel_actual) || 'Sin nivel'}</Chip>
-                {a.academico?.grupo_actual_id && <Chip estado="neutro">Grupo {a.academico.grupo_actual_id.nombre}</Chip>}
+                {a.academico?.grupo_actual_id && (
+                  <Chip estado="neutro">
+                    Grupo {a.academico.grupo_actual_id.nombre}
+                    {grupoHistorico(a.academico.grupo_actual_id) ? ' (histórico)' : ''}
+                  </Chip>
+                )}
               </div>
               <div className="flex items-end gap-10">
                 <Dato etiqueta="Matrícula" grande>
@@ -320,39 +334,59 @@ export default function EstudiantePage() {
 
           {editar && <ModalEditarExpediente abierto onCerrar={() => setEditar(null)} seccion={editar} alumno={a} />}
           <ModalRegistrarPago abierto={pago} onCerrar={() => setPago(false)} alumnoInicial={{ _id: a._id, nombre_completo: a.nombre_completo, matricula: a.matricula }} />
+          <ModalCambiarGrupo abierto={cambiarGrupo} onCerrar={() => setCambiarGrupo(false)} alumno={a} />
+          <ModalAsignarGrupo
+            abierto={asignarGrupo}
+            onCerrar={() => setAsignarGrupo(false)}
+            alumnos={[{ _id: a._id, nombre_completo: a.nombre_completo, matricula: a.matricula, nivel: a.academico?.nivel_actual }]}
+          />
+          <ModalMovimiento abierto={movimiento} onCerrar={() => setMovimiento(false)} alumnoId={a._id} estado={a.estado} />
+          <ModalEgreso abierto={egreso} onCerrar={() => setEgreso(false)} alumnoId={a._id} />
           <Modal
-            abierto={baja}
-            onCerrar={() => setBaja(false)}
-            titulo={nuevoEstado === 'baja' ? 'Dar de baja' : nuevoEstado === 'egresado' ? 'Marcar como egresado' : 'Reactivar alumno'}
-            descripcion={nuevoEstado === 'estudiante' ? 'Vuelve a tener acceso al portal.' : 'No se borra nada: el expediente, pagos y calificaciones se conservan. Solo se corta el acceso al portal.'}
-            ancho={520}
+            abierto={confirmarClave}
+            onCerrar={() => setConfirmarClave(false)}
+            titulo="¿Restablecer contraseña?"
+            descripcion="Se genera una contraseña temporal y se cierran todas sus sesiones. Deberá cambiarla al entrar."
+            ancho={460}
             pie={
               <>
-                <Button variante="secundario" onClick={() => setBaja(false)}>
+                <Button variante="secundario" onClick={() => setConfirmarClave(false)}>
                   Cancelar
                 </Button>
-                <Button variante={nuevoEstado === 'baja' ? 'peligro' : 'primario'} cargando={cambiarEstado.isPending} disabled={motivo.trim().length < 3} onClick={confirmarEstado}>
-                  Confirmar
+                <Button
+                  cargando={restablecer.isPending}
+                  onClick={() =>
+                    restablecer.mutate(undefined, {
+                      onSuccess: (r) => (setConfirmarClave(false), setClaves(r)),
+                      onError: (e) => avisar.error('No se pudo restablecer', (e as Error).message),
+                    })
+                  }
+                >
+                  Restablecer
                 </Button>
               </>
             }
+          />
+          <Modal
+            abierto={!!claves}
+            onCerrar={() => setClaves(null)}
+            titulo="Contraseña temporal"
+            descripcion="Compártela solo con el estudiante (por ejemplo, por WhatsApp a su número registrado). No se vuelve a mostrar."
+            ancho={460}
+            pie={<Button onClick={() => setClaves(null)}>Listo</Button>}
           >
-            <div className="flex flex-col gap-4">
-              {a.estado === 'estudiante' && (
-                <div className="flex gap-6">
-                  <Radio marcado={nuevoEstado === 'baja'} onElegir={() => setNuevoEstado('baja')}>
-                    Baja
-                  </Radio>
-                  <Radio marcado={nuevoEstado === 'egresado'} onElegir={() => setNuevoEstado('egresado')}>
-                    Egresado
-                  </Radio>
+            {claves && (
+              <div className="flex flex-col gap-3">
+                <div>
+                  <p className="text-pequeno text-texto-2">Usuario</p>
+                  <p className="font-mono text-subtitulo text-texto select-all">{claves.username}</p>
                 </div>
-              )}
-              <label className="flex flex-col gap-2">
-                <span className="text-cuerpo-fuerte text-texto">Motivo (queda en el expediente)</span>
-                <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. Baja voluntaria solicitada por el tutor" />
-              </label>
-            </div>
+                <div>
+                  <p className="text-pequeno text-texto-2">Contraseña temporal</p>
+                  <p className="rounded-control border border-borde bg-sutil px-4 py-3 font-mono text-subtitulo text-texto select-all">{claves.password_temporal}</p>
+                </div>
+              </div>
+            )}
           </Modal>
         </>
       )}

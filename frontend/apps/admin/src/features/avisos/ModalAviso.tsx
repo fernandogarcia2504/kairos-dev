@@ -4,7 +4,8 @@ import { ApiError, nombreDeRef, subirArchivo } from '@kairos/api';
 import { Alerta, Button, Input, Modal, Radio, Segmentado, Select, Textarea, ZonaArchivo, avisar, cn, type EstadoSubida } from '@kairos/ui';
 import { api } from '@/shared/api';
 import { useSesion } from '@/features/auth/hooks';
-import { useGrupos } from '@/shared/catalogos';
+import { useGrupos, usePeriodos } from '@/shared/catalogos';
+import { nombreNivel } from '@/shared/escolar';
 import { useTablero } from '@/features/cursos/api';
 import { useGuardarAviso, type AvisoAdmin, type DatosAviso } from './api';
 
@@ -17,7 +18,21 @@ const OPCIONES: { valor: Alcance; texto: string }[] = [
   { valor: 'tutores', texto: 'Padres y tutores' },
   { valor: 'grupo', texto: 'Un grupo' },
   { valor: 'curso', texto: 'Un curso' },
+  // RF16: segmentos escolares
+  { valor: 'periodo', texto: 'Por periodo' },
+  { valor: 'semestre', texto: 'Por semestre' },
+  { valor: 'situacion', texto: 'Por situación escolar' },
+  { valor: 'nuevo_ingreso', texto: 'Nuevo ingreso' },
+  { valor: 'egresados', texto: 'Egresados' },
 ];
+const SITUACIONES = [
+  { valor: 'estudiante', texto: 'Activos' },
+  { valor: 'baja_temporal', texto: 'Baja temporal' },
+  { valor: 'egresado', texto: 'Egresados' },
+];
+const NIVELES = [1, 2, 3, 4, 5, 6];
+const CON_IDS = ['grupo', 'curso', 'periodo'];
+const alternar = <T,>(lista: T[], v: T) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
 const CLAVE_BORRADOR = 'kairos-aviso-borrador';
 const esImagen = (n: string) => /\.(jpe?g|png|webp)$/i.test(n);
 
@@ -26,19 +41,22 @@ interface Form {
   mensaje: string;
   alcance: Alcance;
   ids: string[];
+  niveles: number[];
+  situaciones: string[];
   prioridad: 'informativo' | 'media' | 'alta';
   programar: boolean;
   fecha_publicacion: string;
   fecha_limite: string;
   archivos: { nombre: string; url: string }[];
 }
-const vacio = (docente: boolean): Form => ({ titulo: '', mensaje: '', alcance: docente ? 'curso' : 'alumnos', ids: [], prioridad: 'informativo', programar: false, fecha_publicacion: '', fecha_limite: '', archivos: [] });
+const vacio = (docente: boolean): Form => ({ titulo: '', mensaje: '', alcance: docente ? 'curso' : 'alumnos', ids: [], niveles: [], situaciones: [], prioridad: 'informativo', programar: false, fecha_publicacion: '', fecha_limite: '', archivos: [] });
 
 /** Figma "Nuevo aviso": título, mensaje, adjuntos, destinatarios, prioridad y publicación. */
 export function ModalAviso({ abierto, onCerrar, aviso }: { abierto: boolean; onCerrar: () => void; aviso?: AvisoAdmin }) {
   const { data: perfil } = useSesion();
   const docente = perfil?.rol === 'docente';
   const grupos = useGrupos();
+  const periodos = usePeriodos();
   const cursos = useTablero();
   const guardar = useGuardarAviso();
   const [f, setF] = useState<Form>(vacio(docente));
@@ -56,6 +74,8 @@ export function ModalAviso({ abierto, onCerrar, aviso }: { abierto: boolean; onC
         mensaje: aviso.mensaje,
         alcance: aviso.destinatarios.alcance as Alcance,
         ids: aviso.destinatarios.ids.map(String),
+        niveles: aviso.destinatarios.niveles ?? [],
+        situaciones: aviso.destinatarios.situaciones ?? [],
         prioridad: aviso.prioridad,
         programar: !!aviso.fecha_publicacion && +new Date(aviso.fecha_publicacion) > Date.now(),
         fecha_publicacion: aviso.fecha_publicacion ? new Date(aviso.fecha_publicacion).toISOString().slice(0, 16) : '',
@@ -109,6 +129,9 @@ export function ModalAviso({ abierto, onCerrar, aviso }: { abierto: boolean; onC
     if (f.titulo.trim().length < 3) return setError('Escribe un título.');
     if (estado === 'publicado' && f.mensaje.trim().length < 3) return setError('Escribe el mensaje.');
     if (['grupo', 'curso'].includes(f.alcance) && !f.ids.length) return setError(`Elige ${f.alcance === 'grupo' ? 'el grupo' : 'el curso'}.`);
+    if (f.alcance === 'periodo' && !f.ids.length) return setError('Elige al menos un periodo.');
+    if (f.alcance === 'semestre' && !f.niveles.length) return setError('Elige al menos un semestre.');
+    if (f.alcance === 'situacion' && !f.situaciones.length) return setError('Elige al menos una situación escolar.');
     if (f.programar && !f.fecha_publicacion) return setError('Elige la fecha y hora de publicación.');
     if (f.fecha_limite && f.programar && f.fecha_publicacion && f.fecha_limite < f.fecha_publicacion.slice(0, 10)) return setError('La fecha límite no puede ser antes de la publicación.');
     const imagen = f.archivos.find((a) => esImagen(a.nombre));
@@ -116,7 +139,12 @@ export function ModalAviso({ abierto, onCerrar, aviso }: { abierto: boolean; onC
       titulo: f.titulo.trim(),
       mensaje: f.mensaje.trim() || f.titulo.trim(),
       prioridad: f.prioridad,
-      destinatarios: { alcance: f.alcance, ids: ['grupo', 'curso'].includes(f.alcance) ? f.ids : [] },
+      destinatarios: {
+        alcance: f.alcance,
+        ids: CON_IDS.includes(f.alcance) ? f.ids : [],
+        niveles: f.alcance === 'semestre' ? f.niveles : [],
+        situaciones: f.alcance === 'situacion' ? f.situaciones : [],
+      },
       adjuntos: f.archivos.filter((a) => a !== imagen),
       imagen_url: imagen?.url,
       estado,
@@ -201,7 +229,7 @@ export function ModalAviso({ abierto, onCerrar, aviso }: { abierto: boolean; onC
               <p className="text-cuerpo-fuerte text-texto">Dirigido a</p>
               <div className="flex flex-wrap gap-2">
                 {opciones.map((o) => (
-                  <motion.button key={o.valor} type="button" whileTap={{ scale: 0.95 }} aria-pressed={f.alcance === o.valor} className={chip(f.alcance === o.valor)} onClick={() => setF((x) => ({ ...x, alcance: o.valor, ids: [] }))}>
+                  <motion.button key={o.valor} type="button" whileTap={{ scale: 0.95 }} aria-pressed={f.alcance === o.valor} className={chip(f.alcance === o.valor)} onClick={() => setF((x) => ({ ...x, alcance: o.valor, ids: [], niveles: [], situaciones: [] }))}>
                     {o.texto}
                   </motion.button>
                 ))}
@@ -219,7 +247,30 @@ export function ModalAviso({ abierto, onCerrar, aviso }: { abierto: boolean; onC
                     </Select>
                   </motion.div>
                 )}
+                {['periodo', 'semestre', 'situacion'].includes(f.alcance) && (
+                  <motion.div key={f.alcance} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="flex flex-wrap gap-2 overflow-hidden pt-1">
+                    {f.alcance === 'periodo' &&
+                      (periodos.data ?? []).map((p) => (
+                        <button key={p._id} type="button" aria-pressed={f.ids.includes(p._id)} className={chip(f.ids.includes(p._id))} onClick={() => setF((x) => ({ ...x, ids: alternar(x.ids, p._id) }))}>
+                          {p.nombre}
+                        </button>
+                      ))}
+                    {f.alcance === 'semestre' &&
+                      NIVELES.map((n) => (
+                        <button key={n} type="button" aria-pressed={f.niveles.includes(n)} className={chip(f.niveles.includes(n))} onClick={() => setF((x) => ({ ...x, niveles: alternar(x.niveles, n) }))}>
+                          {nombreNivel(n)}
+                        </button>
+                      ))}
+                    {f.alcance === 'situacion' &&
+                      SITUACIONES.map((s) => (
+                        <button key={s.valor} type="button" aria-pressed={f.situaciones.includes(s.valor)} className={chip(f.situaciones.includes(s.valor))} onClick={() => setF((x) => ({ ...x, situaciones: alternar(x.situaciones, s.valor) }))}>
+                          {s.texto}
+                        </button>
+                      ))}
+                  </motion.div>
+                )}
               </AnimatePresence>
+              {f.alcance === 'nuevo_ingreso' && <p className="text-etiqueta text-texto-2">Estudiantes cuyo periodo de ingreso es el periodo activo.</p>}
             </div>
             <div className="flex flex-col gap-2">
               <p className="text-cuerpo-fuerte text-texto">Prioridad</p>

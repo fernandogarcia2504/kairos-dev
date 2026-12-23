@@ -7,6 +7,9 @@ import { api } from '@/shared/api';
 import { Migas } from '@/shared/Migas';
 import { nombreNivel } from '@/shared/escolar';
 import type { Pagina as P } from '@/shared/catalogos';
+import { EstadosAdmision } from './EstadosAdmision';
+import { AccionesPeriodos, accionesFilaPeriodo, useAccionPeriodo } from './Periodos';
+import { useSearchParams } from 'react-router';
 
 type Fila = Record<string, unknown> & { _id: string };
 type Campo = { k: string; etiqueta: string; tipo: 'texto' | 'numero' | 'fecha' | 'select' | 'bool' | 'correo'; opciones?: [string, string][]; soloAlCrear?: boolean; requerido?: boolean };
@@ -20,7 +23,7 @@ interface Catalogo {
   buscar: (f: Fila) => string;
 }
 
-const NUEVO: Record<string, string> = { personal: 'Agregar persona', materias: 'Nueva materia', grupos: 'Nuevo grupo', periodos: 'Nuevo periodo', conceptos: 'Nuevo concepto' };
+const NUEVO: Record<string, string> = { personal: 'Agregar persona', materias: 'Nueva materia', grupos: 'Nuevo grupo', periodos: 'Nuevo periodo', conceptos: 'Nuevo concepto', estados: 'Nuevo estado' };
 const NIVELES: [string, string][] = [1, 2, 3, 4, 5, 6].map((n) => [String(n), nombreNivel(n)]);
 const nombre = (x: unknown) => (x && typeof x === 'object' && 'nombre' in x ? String((x as { nombre: string }).nombre) : '—');
 
@@ -106,7 +109,7 @@ function catalogos(periodos: [string, string][]): Catalogo[] {
         { k: 'ciclo', etiqueta: 'Ciclo (ej. 2026–2027)', tipo: 'texto', requerido: true },
         { k: 'fecha_inicio', etiqueta: 'Inicio', tipo: 'fecha', requerido: true },
         { k: 'fecha_fin', etiqueta: 'Fin', tipo: 'fecha', requerido: true },
-        { k: 'estado', etiqueta: 'Estado', tipo: 'select', opciones: [['planeado', 'Planeado'], ['activo', 'Activo'], ['cerrado', 'Cerrado']] },
+        { k: 'estado', etiqueta: 'Estado (para cerrar usa "Cerrar periodo")', tipo: 'select', opciones: [['planeado', 'Planeado'], ['activo', 'Activo']] },
       ],
       buscar: (f) => `${f.nombre} ${f.ciclo}`,
     },
@@ -124,7 +127,7 @@ function catalogos(periodos: [string, string][]): Catalogo[] {
       ],
       campos: [
         { k: 'nombre', etiqueta: 'Nombre (ej. Colegiatura)', tipo: 'texto', requerido: true },
-        { k: 'tipo', etiqueta: 'Tipo', tipo: 'select', opciones: [['inscripcion', 'Inscripción'], ['colegiatura', 'Colegiatura'], ['otro', 'Otro']], requerido: true },
+        { k: 'tipo', etiqueta: 'Tipo', tipo: 'select', opciones: [['inscripcion', 'Inscripción'], ['reinscripcion', 'Reinscripción'], ['colegiatura', 'Colegiatura'], ['otro', 'Otro']], requerido: true },
         { k: 'monto', etiqueta: 'Monto (MXN)', tipo: 'numero', requerido: true },
         { k: 'recurrente', etiqueta: 'Se cobra cada mes', tipo: 'bool' },
         { k: 'num_mensualidades', etiqueta: 'Número de mensualidades', tipo: 'numero' },
@@ -260,10 +263,13 @@ function ModalFila({ cat, fila, abierto, onCerrar }: { cat: Catalogo; fila?: Fil
 export default function CatalogosPage() {
   const periodos = usePeriodosOpc();
   const lista = useMemo(() => catalogos(periodos), [periodos]);
-  const [clave, setClave] = useState('personal');
-  const cat = lista.find((c) => c.clave === clave)!;
+  const [params] = useSearchParams();
+  const [clave, setClave] = useState(params.get('tab') || 'personal');
+  const accionPeriodo = useAccionPeriodo();
+  const estados = clave === 'estados';
+  const cat = lista.find((c) => c.clave === clave) ?? lista[0];
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: [cat.clave === 'personal' ? 'personal-todo' : cat.clave, 'catalogo'], queryFn: () => api.get<P<Fila>>(cat.ruta, { limit: 100 }).then((r) => r.datos) });
+  const q = useQuery({ enabled: !estados, queryKey: [cat.clave === 'personal' ? 'personal-todo' : cat.clave, 'catalogo'], queryFn: () => api.get<P<Fila>>(cat.ruta, { limit: 100 }).then((r) => r.datos) });
   const [texto, setTexto] = useState('');
   const [editando, setEditando] = useState<Fila | undefined>();
   const [nuevo, setNuevo] = useState(false);
@@ -278,13 +284,17 @@ export default function CatalogosPage() {
       <EncabezadoPagina
         migas={<Migas items={[{ texto: 'Cursos', to: '/cursos' }, { texto: 'Catálogos' }]} />}
         titulo="Catálogos"
-        subtitulo="Docentes, materias, grupos, periodos y conceptos de pago que usa toda la plataforma."
-        acciones={<Button onClick={() => setNuevo(true)}>+ {NUEVO[cat.clave]}</Button>}
+        subtitulo="Docentes, materias, grupos, periodos, conceptos de pago y estados de admisión que usa toda la plataforma."
+        acciones={<Button onClick={() => setNuevo(true)}>+ {NUEVO[clave]}</Button>}
       />
       <div className="flex items-center justify-between gap-3">
-        <Segmentado id="cat" valor={clave} onCambio={(c) => (setClave(c), setTexto(''))} opciones={lista.map((c) => ({ valor: c.clave, texto: c.titulo }))} />
-        <Buscador className="w-[240px]" placeholder="Buscar…" value={texto} onChange={(e) => setTexto(e.target.value)} />
+        <Segmentado id="cat" valor={clave} onCambio={(c) => (setClave(c), setTexto(''))} opciones={[...lista.map((c) => ({ valor: c.clave, texto: c.titulo })), { valor: 'estados', texto: 'Estados de admisión' }]} />
+        {!estados && <Buscador className="w-[240px]" placeholder="Buscar…" value={texto} onChange={(e) => setTexto(e.target.value)} />}
       </div>
+      {clave === 'periodos' && <AccionesPeriodos periodos={q.data ?? []} />}
+      {estados ? (
+        <EstadosAdmision nuevo={nuevo} onCerrarNuevo={() => setNuevo(false)} />
+      ) : (
       <Card padding="" className="overflow-hidden">
         <EncabezadoTabla>
           {cat.columnas.map((c) => (
@@ -303,7 +313,7 @@ export default function CatalogosPage() {
         ) : (
           <AnimatePresence initial={false} mode="popLayout">
             {filas.map((f) => (
-              <motion.div key={f._id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setEditando(f)} className="flex cursor-pointer items-center gap-4 border-b border-borde px-5 py-3 text-cuerpo text-texto transition-colors last:border-0 hover:bg-sutil/70">
+              <motion.div key={f._id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !(cat.clave === 'periodos' && f.estado === 'cerrado') && setEditando(f)} className="flex cursor-pointer items-center gap-4 border-b border-borde px-5 py-3 text-cuerpo text-texto transition-colors last:border-0 hover:bg-sutil/70">
                 {cat.columnas.map((c) => (
                   <div key={c.titulo} className={`${c.ancho ?? 'min-w-0 flex-1'} truncate`}>
                     {c.valor(f)}
@@ -312,11 +322,12 @@ export default function CatalogosPage() {
                 <div className="w-8" onClick={(e) => e.stopPropagation()}>
                   <MenuAcciones
                     opciones={[
-                      { texto: 'Editar', onClick: () => setEditando(f) },
+                      ...(cat.clave === 'periodos' && f.estado === 'cerrado' ? [] : [{ texto: 'Editar', onClick: () => setEditando(f) }]),
+                      ...(cat.clave === 'periodos' ? accionesFilaPeriodo(f, accionPeriodo) : []),
                       ...(cat.clave === 'personal'
                         ? [{ texto: 'Restablecer contraseña', onClick: () => restablecer.mutate(f._id, { onSuccess: (r) => setClave2(r.password_temporal), onError: (e) => avisar.error('No se pudo', (e as Error).message) }) }]
                         : []),
-                      { texto: 'Eliminar', peligro: true, onClick: () => setBorrar(f) },
+                      ...(cat.clave === 'periodos' && f.estado === 'cerrado' ? [] : [{ texto: 'Eliminar', peligro: true, onClick: () => setBorrar(f) }]),
                     ]}
                   />
                 </div>
@@ -325,7 +336,9 @@ export default function CatalogosPage() {
           </AnimatePresence>
         )}
       </Card>
-      <ModalFila cat={cat} abierto={nuevo || !!editando} fila={editando} onCerrar={() => (setNuevo(false), setEditando(undefined))} />
+      )}
+      {accionPeriodo.modal}
+      <ModalFila cat={cat} abierto={!estados && (nuevo || !!editando)} fila={editando} onCerrar={() => (setNuevo(false), setEditando(undefined))} />
       <Modal
         abierto={!!borrar}
         onCerrar={() => setBorrar(null)}

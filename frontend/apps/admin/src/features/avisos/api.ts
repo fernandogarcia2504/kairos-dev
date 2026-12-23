@@ -6,7 +6,7 @@ import type { Pagina } from '@/shared/catalogos';
 
 export type AvisoAdmin = Aviso & { autor_id?: { _id: string; nombre_completo: string } };
 export type DatosAviso = Pick<Aviso, 'titulo' | 'mensaje' | 'prioridad' | 'adjuntos'> & {
-  destinatarios: { alcance: Aviso['destinatarios']['alcance'] | 'aspirantes'; ids: string[] };
+  destinatarios: { alcance: Aviso['destinatarios']['alcance'] | 'aspirantes'; ids: string[]; niveles?: number[]; situaciones?: string[] };
   estado: 'borrador' | 'publicado';
   imagen_url?: string;
   fecha_publicacion?: string;
@@ -49,4 +49,9 @@ export const ALCANCE: Record<string, string> = {
   tutores: 'Padres y tutores',
   grupo: 'Grupo',
   curso: 'Curso',
+  periodo: 'Periodo',
+  semestre: 'Semestre',
+  situacion: 'Situación escolar',
+  nuevo_ingreso: 'Nuevo ingreso',
+  egresados: 'Egresados',
 };

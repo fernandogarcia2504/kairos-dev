@@ -9,9 +9,12 @@ export const InputPassword = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
       <Input ref={ref} type={ver ? 'text' : 'password'} className="pr-12" {...props} />
       <button
         type="button"
+        // No quita el foco del campo (en Safari/iOS el blur reacomoda la vista y el toque se pierde)
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => setVer((v) => !v)}
         aria-label={ver ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-        className="absolute top-1/2 right-2 -translate-y-1/2 rounded-[8px] p-2 text-texto-2 transition-colors hover:text-texto"
+        aria-pressed={ver}
+        className="absolute top-1/2 right-1 z-10 -translate-y-1/2 cursor-pointer rounded-[8px] p-2.5 text-texto-2 transition-colors hover:text-texto"
       >
         {ver ? (
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>

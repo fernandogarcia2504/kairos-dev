@@ -14,8 +14,10 @@ const PORTALES = {
   },
 };
 
-const COOKIE_ACCESS = 'access_token';
-const COOKIE_REFRESH = 'refresh_token';
+// Un nombre de cookie por portal. Las cookies no distinguen puerto: en desarrollo los dos portales
+// viven en localhost (5173 y 5174) y, con el mismo nombre, entrar en uno pisaba la sesión del otro.
+const COOKIE_ACCESS = (portal) => `${portal}_access_token`;
+const COOKIE_REFRESH = (portal) => `${portal}_refresh_token`;
 
 function firmarAccess(portal, { id, ver }) {
   return jwt.sign({ sub: String(id), ver }, PORTALES[portal].access, {
@@ -44,13 +46,16 @@ const opcionesCookie = (maxAgeMs) => ({
 });
 
 function emitirSesion(res, portal, { id, ver }) {
-  res.cookie(COOKIE_ACCESS, firmarAccess(portal, { id, ver }), opcionesCookie(1000 * 60 * 60 * 24));
-  res.cookie(COOKIE_REFRESH, firmarRefresh(portal, { id, ver }), opcionesCookie(1000 * 60 * 60 * 24 * 30));
+  res.cookie(COOKIE_ACCESS(portal), firmarAccess(portal, { id, ver }), opcionesCookie(1000 * 60 * 60 * 24));
+  res.cookie(COOKIE_REFRESH(portal), firmarRefresh(portal, { id, ver }), opcionesCookie(1000 * 60 * 60 * 24 * 30));
 }
 
-function limpiarSesion(res) {
-  res.clearCookie(COOKIE_ACCESS, { path: '/' });
-  res.clearCookie(COOKIE_REFRESH, { path: '/' });
+function limpiarSesion(res, portal) {
+  res.clearCookie(COOKIE_ACCESS(portal), { path: '/' });
+  res.clearCookie(COOKIE_REFRESH(portal), { path: '/' });
+  // Nombres anteriores (sin portal): se borran para no dejar sesiones viejas en el navegador.
+  res.clearCookie('access_token', { path: '/' });
+  res.clearCookie('refresh_token', { path: '/' });
 }
 
 module.exports = {

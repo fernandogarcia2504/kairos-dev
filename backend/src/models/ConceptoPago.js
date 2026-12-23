@@ -1,10 +1,11 @@
 // Catálogo de lo que se cobra y su precio base.
 const { Schema, model } = require('mongoose');
+const { TIPOS_CONCEPTO_PAGO } = require('../config/constantes');
 
 const conceptoPagoSchema = new Schema(
   {
     nombre: { type: String, required: true, trim: true },
-    tipo: { type: String, enum: ['inscripcion', 'colegiatura', 'otro'], required: true },
+    tipo: { type: String, enum: TIPOS_CONCEPTO_PAGO, required: true },
     monto: { type: Number, required: true, min: 0 },
     recurrente: { type: Boolean, default: false },
     num_mensualidades: Number,

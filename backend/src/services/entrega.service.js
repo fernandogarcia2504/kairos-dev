@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const env = require('../config/env');
 const AppError = require('../utils/AppError');
 const { Actividad, Examen, Entrega, Curso } = require('../models');
-const { asegurarInscrito, asegurarDocenteDelCurso } = require('./permisos');
+const { asegurarInscrito, asegurarDocenteDelCurso, asegurarCursoAbierto } = require('./permisos');
 const calificacion = require('./calificacion.service');
 const { asegurarRefEnPrefijo } = require('./archivo.service');
 
@@ -31,7 +31,7 @@ function preguntasParaAlumno(examen) {
 async function entregarTarea(alumnoId, actividadId, archivos) {
   const act = await actividadPublicada(actividadId);
   if (act.tipo !== 'tarea') throw AppError.badRequest('Esta actividad no es una tarea');
-  await asegurarInscrito(alumnoId, act.curso_id);
+  await asegurarInscrito(alumnoId, act.curso_id, { editar: true });
 
   const ahora = new Date();
   if (ahora < act.fecha_apertura) throw AppError.conflict('La tarea aún no está abierta');
@@ -54,7 +54,7 @@ async function entregarTarea(alumnoId, actividadId, archivos) {
 async function iniciarExamen(alumnoId, actividadId) {
   const act = await actividadPublicada(actividadId);
   if (act.tipo !== 'examen') throw AppError.badRequest('Esta actividad no es un examen');
-  await asegurarInscrito(alumnoId, act.curso_id);
+  await asegurarInscrito(alumnoId, act.curso_id, { editar: true });
 
   const ahora = new Date();
   if (ahora < act.fecha_apertura || ahora > act.fecha_limite) throw AppError.conflict('El examen no está abierto');
@@ -95,6 +95,7 @@ async function enviarExamen(alumnoId, entregaId, respuestas) {
   const entrega = await Entrega.findOne({ _id: entregaId, alumno_id: alumnoId });
   if (!entrega) throw AppError.notFound('Intento no encontrado');
   if (entrega.estado !== 'en_curso') throw AppError.conflict('Este intento ya fue enviado');
+  await asegurarCursoAbierto(entrega.curso_id); // RN06
 
   // Aquí sí pedimos las respuestas correctas (solo en el servidor).
   const examen = await Examen.findById(entrega.actividad_id).select('+preguntas.respuesta_correcta');
@@ -133,7 +134,7 @@ async function enviarExamen(alumnoId, entregaId, respuestas) {
 async function calificar(entregaId, datos, user) {
   const entrega = await Entrega.findById(entregaId);
   if (!entrega) throw AppError.notFound('Entrega no encontrada');
-  await asegurarDocenteDelCurso(user, entrega.curso_id);
+  await asegurarDocenteDelCurso(user, entrega.curso_id, { editar: true });
   if (entrega.estado === 'en_curso') throw AppError.conflict('El alumno no ha enviado este intento');
 
   const act = await Actividad.findById(entrega.actividad_id);

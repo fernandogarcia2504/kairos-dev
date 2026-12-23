@@ -20,6 +20,8 @@ const avisos = require('../controllers/admin/aviso.controller');
 const bitacora = require('../controllers/admin/bitacora.controller');
 const dashboard = require('../controllers/admin/dashboard.controller');
 const docente = require('../controllers/admin/docente.controller');
+const estadosAdmision = require('../controllers/admin/estadoAdmision.controller');
+const reinscripciones = require('../controllers/admin/reinscripcion.controller');
 
 const r = Router();
 const conId = validate({ params: v.idParam });
@@ -59,7 +61,10 @@ crud('/personal', personal, { crear: [validate({ body: v.personal.crear })] });
 r.post('/personal/:id/restablecer-password', admin, conId, personal.restablecerPassword);
 
 // ---------- Catálogos ----------
+r.post('/periodos/generar', admin, periodos.generar);
+r.post('/periodos/siguiente', admin, periodos.siguiente);
 crud('/periodos', periodos, { leer: staff });
+r.post('/periodos/:id/activar', admin, conId, periodos.activar);
 r.post('/periodos/:id/cerrar', admin, conId, periodos.cerrar);
 crud('/materias', materias, { leer: staff });
 crud('/grupos', grupos, { leer: staff });
@@ -103,15 +108,36 @@ r.post('/aspirantes/:id/credenciales', admin, conId, aspirantes.generarCredencia
 r.patch('/aspirantes/:id/documentos/:tipo', admin, validate({ params: v.aspirante.adminDocumentoParams, body: v.aspirante.revisarDocumento }), aspirantes.revisarDocumento);
 r.post('/aspirantes/:id/aceptar', admin, conId, validate({ body: v.aspirante.aceptar }), aspirantes.aceptar);
 r.post('/aspirantes/:id/rechazar', admin, conId, validate({ body: v.aspirante.rechazar }), aspirantes.rechazar);
+r.patch('/aspirantes/:id/estado', admin, conId, validate({ body: v.aspirante.cambiarEstado }), aspirantes.cambiarEstado); // RF07
+
+// ---------- Estados de admisión configurables (RF07) ----------
+const conClave = validate({ params: v.estadoAdmision.claveParam });
+r.get('/estados-admision', admin, estadosAdmision.listar);
+r.get('/estados-admision/asignables', admin, estadosAdmision.asignables);
+r.post('/estados-admision', admin, validate({ body: v.estadoAdmision.crear }), estadosAdmision.crear);
+r.put('/estados-admision/:clave', admin, conClave, validate({ body: v.estadoAdmision.actualizar }), estadosAdmision.actualizar);
+r.delete('/estados-admision/:clave', admin, conClave, estadosAdmision.eliminar);
 
 // ---------- Estudiantes ----------
 r.get('/alumnos', admin, alumnos.listar); // el docente ve a sus alumnos en /cursos/:id/estudiantes
 r.post('/alumnos/mover', admin, validate({ body: v.escolar.mover }), alumnos.mover);
+r.post('/alumnos/:id/grupo', admin, conId, validate({ body: v.movimiento.cambiarGrupo }), alumnos.cambiarGrupo); // cambiar de salón (HU33)
+r.post('/grupos/:id/alumnos', admin, conId, validate({ body: v.movimiento.asignarGrupo }), alumnos.asignarGrupo); // estudiantes sin grupo
 r.get('/alumnos/:id', admin, conId, alumnos.ficha);
 r.put('/alumnos/:id', admin, conId, alumnos.actualizar);
-r.patch('/alumnos/:id/estado', admin, conId, alumnos.cambiarEstado);
+r.patch('/alumnos/:id/estado', admin, conId, alumnos.cambiarEstado); // compatibilidad: usa /movimientos y /egreso
+r.post('/alumnos/:id/movimientos', admin, conId, validate({ body: v.movimiento.crear }), alumnos.movimiento); // RF19
+r.get('/alumnos/:id/egreso', admin, conId, alumnos.verificarEgreso); // HU23
+r.post('/alumnos/:id/egreso', admin, conId, validate({ body: v.movimiento.egreso }), alumnos.egresar);
 r.get('/alumnos/:id/historial', admin, conId, alumnos.historial);
+r.post('/alumnos/:id/restablecer-password', admin, conId, alumnos.restablecerPassword); // HU31
 r.delete('/alumnos/:id', admin, conId, alumnos.eliminar);
+
+// ---------- Reinscripciones (HU20, RF10, RN04) ----------
+r.get('/reinscripciones', admin, reinscripciones.listar);
+r.get('/reinscripciones/:id', admin, conId, reinscripciones.obtener);
+r.patch('/reinscripciones/:id/revisar', admin, conId, validate({ body: v.reinscripcion.revisar }), reinscripciones.revisar);
+r.post('/reinscripciones/:id/registrar', admin, conId, validate({ body: v.reinscripcion.registrar }), reinscripciones.registrar);
 
 // ---------- Cargos y pagos ----------
 r.get('/cargos', admin, pagos.listarCargos);

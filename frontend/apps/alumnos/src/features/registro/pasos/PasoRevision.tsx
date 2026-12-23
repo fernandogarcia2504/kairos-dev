@@ -62,6 +62,7 @@ export default function PasoRevision() {
   const navegar = useNavigate();
   const [veracidad, setVeracidad] = useState(false);
   const [privacidad, setPrivacidad] = useState(false);
+  const [condiciones, setCondiciones] = useState(false);
   const [intento, setIntento] = useState(false);
   const e = s.expediente;
   const d = e?.domicilio;
@@ -70,9 +71,9 @@ export default function PasoRevision() {
 
   async function confirmar() {
     setIntento(true);
-    if (!veracidad || !privacidad || !listo) return;
+    if (!veracidad || !privacidad || !condiciones || !listo) return;
     try {
-      await enviar.mutateAsync();
+      await enviar.mutateAsync({ acepto_condiciones: true });
       navegar('/registro/estado', { replace: true });
     } catch (err) {
       errorAlGuardar(err);
@@ -126,10 +127,21 @@ export default function PasoRevision() {
             </a>{' '}
             para el tratamiento de mis datos personales.
           </Casilla>
+          <Casilla marcada={condiciones} onCambio={setCondiciones}>
+            Acepto las{' '}
+            {ESCUELA.condicionesInscripcion ? (
+              <a href={ESCUELA.condicionesInscripcion} target="_blank" rel="noreferrer" className="text-marca-fuerte underline underline-offset-2" onClick={(ev) => ev.stopPropagation()}>
+                condiciones de inscripción
+              </a>
+            ) : (
+              'condiciones de inscripción'
+            )}{' '}
+            de {ESCUELA.nombre} y confirmo mi intención de ingresar.
+          </Casilla>
           <AnimatePresence>
-            {intento && (!veracidad || !privacidad) && (
+            {intento && (!veracidad || !privacidad || !condiciones) && (
               <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-etiqueta text-peligro">
-                Marca ambas casillas para poder enviar tu solicitud.
+                Marca las tres casillas para poder enviar tu solicitud.
               </motion.p>
             )}
           </AnimatePresence>

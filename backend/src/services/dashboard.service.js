@@ -3,7 +3,6 @@
 const env = require('../config/env');
 const { Alumno, Pago, Cargo, Curso, Aviso, Periodo, Inscripcion, ConceptoPago } = require('../models');
 
-const TZ = env.ZONA_HORARIA;
 const DIA = 864e5;
 const r2 = (n) => Math.round((n ?? 0) * 100) / 100;
 const pct = (a, b) => (b ? r2((a / b) * 100) : null);
@@ -67,10 +66,8 @@ async function resumen(mes) {
   const [actual, anterior, serie, porCobrarR, proxVence, matricula, nuevos, bajas, deudores, pendientesPago, docsPend, sinDocente, avisosVencen] = await Promise.all([
     ingresos(ini, fin),
     ingresos(new Date(y, m - 2, 1), ini),
-    Pago.aggregate([
-      { $match: { estado: 'validado', fecha_pago: { $gte: new Date(y, m - 6, 1), $lt: fin } } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$fecha_pago', timezone: TZ } }, total: { $sum: '$monto' } } },
-    ]),
+    // Pagos de los últimos 6 meses; se agrupan por mes abajo con la hora local del servidor (igual que rangoMes).
+    Pago.find({ estado: 'validado', fecha_pago: { $gte: new Date(y, m - 6, 1), $lt: fin } }).select('fecha_pago monto').lean(),
     Cargo.aggregate([
       { $match: { estado: { $in: ['pendiente', 'vencido'] }, fecha_vencimiento: { $lt: fin } } },
       { $project: { alumno_id: 1, saldo: saldoExpr } },
@@ -79,7 +76,7 @@ async function resumen(mes) {
     Cargo.findOne({ estado: 'pendiente', fecha_vencimiento: { $gte: ahora } }).sort({ fecha_vencimiento: 1 }).select('fecha_vencimiento').lean(),
     Alumno.countDocuments({ estado: 'estudiante' }),
     Alumno.countDocuments({ estado: 'estudiante', 'solicitud.fecha_aceptacion': { $gte: cicloIni } }),
-    Alumno.countDocuments({ estado: 'baja', updatedAt: { $gte: cicloIni } }),
+    Alumno.countDocuments({ estado: { $in: ['baja', 'baja_temporal'] }, updatedAt: { $gte: cicloIni } }),
     morosos(30),
     Pago.countDocuments({ estado: 'por_validar' }),
     Alumno.aggregate([
@@ -93,11 +90,12 @@ async function resumen(mes) {
   ]);
 
   // Serie de los últimos 6 meses (rellena con 0 los meses sin pagos)
-  const mapa = Object.fromEntries(serie.map((s) => [s._id, s.total]));
+  const claveMes = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const mapa = {};
+  for (const p of serie) mapa[claveMes(new Date(p.fecha_pago))] = (mapa[claveMes(new Date(p.fecha_pago))] ?? 0) + p.monto;
   const meses = Array.from({ length: 6 }, (_, i) => {
     const d = new Date(y, m - 6 + i, 1);
-    const clave = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    return { mes: clave, total: r2(mapa[clave] ?? 0) };
+    return { mes: claveMes(d), total: r2(mapa[claveMes(d)] ?? 0) };
   });
 
   // Embudo de admisión del ciclo

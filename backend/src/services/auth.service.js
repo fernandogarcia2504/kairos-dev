@@ -57,7 +57,7 @@ async function logout(portal, id, res) {
     cfg.incrementarVersion(doc);
     await doc.save();
   }
-  tokens.limpiarSesion(res);
+  tokens.limpiarSesion(res, portal);
 }
 
 async function cambiarPassword(portal, id, actual, nueva, res) {

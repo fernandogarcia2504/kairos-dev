@@ -1,21 +1,43 @@
 // Tercer nivel de seguridad: la PROPIEDAD del dato.
 // El rol dice "eres docente"; esto dice "y este curso es tuyo".
+// También aplica RN06: un curso cerrado o de un periodo cerrado es solo histórico (nadie lo modifica).
 const AppError = require('../utils/AppError');
-const { Curso, Inscripcion } = require('../models');
+const { Curso, Inscripcion, Periodo } = require('../models');
 
-async function asegurarDocenteDelCurso(user, cursoId) {
-  const curso = await Curso.findById(cursoId);
+const MENSAJE_HISTORICO = 'El periodo está cerrado: este curso es solo histórico y no se puede modificar';
+
+// RN06: lanza 409 si el curso está cerrado o su periodo está cerrado.
+async function asegurarCursoAbierto(cursoOId) {
+  const curso = cursoOId?.estado !== undefined ? cursoOId : await Curso.findById(cursoOId).select('estado periodo_id');
   if (!curso) throw AppError.notFound('Curso no encontrado');
-  if (user.rol === 'admin') return curso;
-  if (user.rol !== 'docente' || !curso.docente_id?.equals(user._id)) {
-    throw AppError.forbidden('Este curso no te pertenece');
-  }
+  if (curso.estado === 'cerrado') throw AppError.conflict(MENSAJE_HISTORICO);
+  const periodo = await Periodo.findById(curso.periodo_id).select('estado');
+  if (periodo?.estado === 'cerrado') throw AppError.conflict(MENSAJE_HISTORICO);
   return curso;
 }
 
-async function asegurarInscrito(alumnoId, cursoId) {
+// RN06 para catálogos: lanza 409 si el periodo está cerrado.
+async function asegurarPeriodoAbierto(periodoId) {
+  if (!periodoId) return;
+  const periodo = await Periodo.findById(periodoId).select('estado');
+  if (periodo?.estado === 'cerrado') throw AppError.conflict('El periodo está cerrado: solo es histórico');
+}
+
+// `editar: true` en toda operación que modifica algo del curso (RN06).
+async function asegurarDocenteDelCurso(user, cursoId, { editar = false } = {}) {
+  const curso = await Curso.findById(cursoId);
+  if (!curso) throw AppError.notFound('Curso no encontrado');
+  if (user.rol !== 'admin' && (user.rol !== 'docente' || !curso.docente_id?.equals(user._id))) {
+    throw AppError.forbidden('Este curso no te pertenece');
+  }
+  if (editar) await asegurarCursoAbierto(curso);
+  return curso;
+}
+
+async function asegurarInscrito(alumnoId, cursoId, { editar = false } = {}) {
   const insc = await Inscripcion.findOne({ alumno_id: alumnoId, curso_id: cursoId, estado: { $ne: 'baja' } });
   if (!insc) throw AppError.forbidden('No estás inscrito en este curso');
+  if (editar) await asegurarCursoAbierto(cursoId);
   return insc;
 }
 
@@ -26,4 +48,4 @@ async function filtroCursosVisibles(user) {
   return { curso_id: { $in: ids } };
 }
 
-module.exports = { asegurarDocenteDelCurso, asegurarInscrito, filtroCursosVisibles };
+module.exports = { asegurarDocenteDelCurso, asegurarInscrito, asegurarCursoAbierto, asegurarPeriodoAbierto, filtroCursosVisibles, MENSAJE_HISTORICO };

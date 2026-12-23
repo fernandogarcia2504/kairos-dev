@@ -4,34 +4,48 @@ const AppError = require('../../utils/AppError');
 const { asegurarInscrito } = require('../../services/permisos');
 const entregas = require('../../services/entrega.service');
 const pagos = require('../../services/pago.service');
+const reinscripciones = require('../../services/reinscripcion.service');
 
 async function misCursoIds(alumnoId) {
   return Inscripcion.find({ alumno_id: alumnoId, estado: { $ne: 'baja' } }).distinct('curso_id');
 }
 
-// Avisos que le tocan al alumno: generales, de su grupo o de sus cursos; publicados y vigentes.
+// Avisos que le tocan al alumno: publicados y vigentes, y de algún segmento al que pertenece (RF16).
+//   Aspirante: comunidad, aspirantes.
+//   Estudiante: comunidad, alumnos, su grupo, sus cursos, su periodo, su semestre, su situación y nuevo ingreso.
+//   Baja temporal / egresado: comunidad, su situación; egresado además "egresados".
 async function filtroAvisos(alumnoId) {
-  const alumno = await Alumno.findById(alumnoId).select('estado academico.grupo_actual_id');
-  const vigente = { $or: [{ estado: 'publicado' }, { estado: 'programado', fecha_publicacion: { $lte: new Date() } }] };
-  // Los aspirantes solo ven avisos generales o dirigidos a aspirantes
-  if (alumno?.estado === 'aspirante') {
-    return { $and: [vigente, { $or: [{ fecha_limite: null }, { fecha_limite: { $gte: new Date() } }] }, { 'destinatarios.alcance': { $in: ['comunidad', 'aspirantes'] } }] };
-  }
-  const cursoIds = await misCursoIds(alumnoId);
+  const alumno = await Alumno.findById(alumnoId).select('estado academico');
   const ahora = new Date();
-  return {
-    $and: [
-      { $or: [{ estado: 'publicado' }, { estado: 'programado', fecha_publicacion: { $lte: ahora } }] },
-      { $or: [{ fecha_limite: null }, { fecha_limite: { $gte: ahora } }] },
-      {
-        $or: [
-          { 'destinatarios.alcance': { $in: ['comunidad', 'alumnos'] } },
-          ...(alumno?.academico?.grupo_actual_id ? [{ 'destinatarios.alcance': 'grupo', 'destinatarios.ids': alumno.academico.grupo_actual_id }] : []),
-          { 'destinatarios.alcance': 'curso', 'destinatarios.ids': { $in: cursoIds } },
-        ],
-      },
-    ],
-  };
+  const vigente = [
+    { $or: [{ estado: 'publicado' }, { estado: 'programado', fecha_publicacion: { $lte: ahora } }] },
+    { $or: [{ fecha_limite: null }, { fecha_limite: { $gte: ahora } }] },
+  ];
+  const estado = alumno?.estado;
+  const segmentos = [{ 'destinatarios.alcance': 'comunidad' }];
+  if (estado === 'aspirante') {
+    segmentos.push({ 'destinatarios.alcance': 'aspirantes' });
+  } else {
+    segmentos.push({ 'destinatarios.alcance': 'situacion', 'destinatarios.situaciones': estado });
+    if (estado === 'egresado') segmentos.push({ 'destinatarios.alcance': 'egresados' });
+    if (estado === 'estudiante') {
+      const ac = alumno.academico || {};
+      const cursoIds = await misCursoIds(alumnoId);
+      segmentos.push({ 'destinatarios.alcance': 'alumnos' }, { 'destinatarios.alcance': 'curso', 'destinatarios.ids': { $in: cursoIds } });
+      if (ac.grupo_actual_id) segmentos.push({ 'destinatarios.alcance': 'grupo', 'destinatarios.ids': ac.grupo_actual_id });
+      if (ac.periodo_actual_id) segmentos.push({ 'destinatarios.alcance': 'periodo', 'destinatarios.ids': ac.periodo_actual_id });
+      if (ac.nivel_actual) segmentos.push({ 'destinatarios.alcance': 'semestre', 'destinatarios.niveles': ac.nivel_actual });
+      if (await esNuevoIngreso(alumnoId, ac)) segmentos.push({ 'destinatarios.alcance': 'nuevo_ingreso' });
+    }
+  }
+  return { $and: [...vigente, { $or: segmentos }] };
+}
+
+// Nuevo ingreso = está en su primer periodo. Alumnos aceptados antes de guardar periodo_ingreso_id:
+// se considera nuevo ingreso si solo tiene inscripciones de un periodo.
+async function esNuevoIngreso(alumnoId, ac) {
+  if (ac.periodo_ingreso_id) return Boolean(ac.periodo_actual_id && String(ac.periodo_ingreso_id) === String(ac.periodo_actual_id));
+  return (await Inscripcion.distinct('periodo_id', { alumno_id: alumnoId })).length <= 1;
 }
 
 // Calificaciones visibles para el alumno: solo las publicadas.
@@ -138,7 +152,7 @@ module.exports = {
   },
 
   async materialVisto(req, res) {
-    const insc = await asegurarInscrito(req.user.id, req.params.cursoId);
+    const insc = await asegurarInscrito(req.user.id, req.params.cursoId, { editar: true });
     const existente = insc.avance_material.find((m) => String(m.material_id) === req.params.materialId);
     if (existente) {
       existente.porcentaje_visto = Math.max(existente.porcentaje_visto || 0, req.body.porcentaje_visto);
@@ -169,6 +183,17 @@ module.exports = {
   },
   async checkout(req, res) {
     res.status(201).json(await pagos.crearCheckout(req.user.id, req.body.cargo_ids));
+  },
+
+  // ---------- Reinscripción (HU11, RN04) ----------
+  async miReinscripcion(req, res) {
+    res.json(await reinscripciones.resumenAlumno(req.user.id));
+  },
+  async solicitarReinscripcion(req, res) {
+    res.status(201).json(await reinscripciones.solicitar(req.user.id, req.body));
+  },
+  async cancelarReinscripcion(req, res) {
+    res.json(await reinscripciones.cancelar(req.user.id, req.params.id));
   },
 
   // ---------- Avisos ----------

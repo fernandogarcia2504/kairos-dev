@@ -33,6 +33,27 @@ module.exports = {
       asunto: '¡Bienvenido a Kairos!',
       mensaje: `Tu matrícula es ${alumno.matricula}. Contraseña temporal: ${password}`,
     }),
+  solicitudRechazada: (alumno) =>
+    enviar({
+      canal: ['correo', 'whatsapp'],
+      para: alumno.medios_contacto?.email || alumno.medios_contacto?.telefono,
+      asunto: 'Resultado de tu solicitud',
+      mensaje: `Folio ${alumno.folio}: tu solicitud no fue aceptada. Entra al portal para ver el motivo.`,
+    }),
+  estadoSolicitud: (alumno, estado) =>
+    enviar({
+      canal: ['correo', 'whatsapp'],
+      para: alumno.medios_contacto?.email || alumno.medios_contacto?.telefono,
+      asunto: `Tu solicitud: ${estado?.nombre ?? alumno.solicitud?.estado}`,
+      mensaje: estado?.mensaje_aspirante || `Folio ${alumno.folio}. Entra al portal para ver el detalle.`,
+    }),
+  reinscripcion: (alumno, estado, detalle = '') =>
+    enviar({
+      canal: ['correo'],
+      para: alumno.medios_contacto?.email || alumno.medios_contacto?.telefono,
+      asunto: `Reinscripción ${estado}`,
+      mensaje: `Matrícula ${alumno.matricula}. ${detalle}`.trim(),
+    }),
   calificacionesPublicadas: (curso, corte) =>
     enviar({ canal: ['correo'], para: `curso:${curso._id}`, asunto: 'Calificaciones publicadas', mensaje: corte }),
   enviar,

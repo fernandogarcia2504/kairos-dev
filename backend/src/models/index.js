@@ -17,5 +17,7 @@ module.exports = {
   Pago: require('./Pago'),
   Aviso: require('./Aviso'),
   Bitacora: require('./Bitacora'),
+  EstadoAdmision: require('./EstadoAdmision'),
+  Reinscripcion: require('./Reinscripcion'),
   ...require('./Contador'),
 };

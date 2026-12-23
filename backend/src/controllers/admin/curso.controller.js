@@ -1,7 +1,7 @@
 const { Curso, Inscripcion, Actividad, Entrega, Periodo } = require('../../models');
 const crearCrud = require('../crud.factory');
 const AppError = require('../../utils/AppError');
-const { asegurarDocenteDelCurso } = require('../../services/permisos');
+const { asegurarDocenteDelCurso, asegurarCursoAbierto, asegurarPeriodoAbierto } = require('../../services/permisos');
 const escolar = require('../../services/escolar.service');
 const calificacion = require('../../services/calificacion.service');
 const bitacora = require('../../services/bitacora.service');
@@ -24,7 +24,14 @@ const crud = crearCrud(Curso, {
   entidad: 'curso',
   // Un docente solo ve sus cursos
   alcance: (req) => (req.user.rol === 'docente' ? { docente_id: req.user._id } : {}),
+  // RN06: un curso cerrado o de un periodo cerrado es solo histórico
+  antesDeGuardar: async (data, req, doc) => {
+    if (doc) await asegurarCursoAbierto(doc);
+    await asegurarPeriodoAbierto(data.periodo_id);
+    if (data.estado === 'cerrado') throw AppError.badRequest('Los cursos se cierran al cerrar el periodo');
+  },
   antesDeEliminar: async (doc) => {
+    await asegurarCursoAbierto(doc);
     if (await Inscripcion.exists({ curso_id: doc._id })) throw AppError.conflict('El curso tiene alumnos inscritos');
   },
 });
@@ -34,11 +41,14 @@ module.exports = {
 
   // Tabla de cursos del periodo (pantalla "Cursos"): cursos + inscritos + resumen. Sin paginar.
   async tablero(req, res) {
+    // Sin periodo_id = "ciclo actual": el periodo activo o, si no hay, el planeado más próximo.
+    // Nunca uno cerrado (esos se ven en "ciclos anteriores" pidiendo su periodo_id).
     const periodo =
       typeof req.query.periodo_id === 'string'
         ? await Periodo.findById(req.query.periodo_id).lean()
-        : ((await Periodo.findOne({ estado: 'activo' }).sort({ fecha_inicio: -1 }).lean()) ?? (await Periodo.findOne().sort({ fecha_inicio: -1 }).lean()));
-    const filtro = { ...(periodo && { periodo_id: periodo._id }), ...(req.user.rol === 'docente' && { docente_id: req.user._id }) };
+        : ((await Periodo.findOne({ estado: 'activo' }).sort({ fecha_inicio: -1 }).lean()) ?? (await Periodo.findOne({ estado: 'planeado' }).sort({ fecha_inicio: 1 }).lean()));
+    if (!periodo) return res.json({ periodo: null, alumnos_inscritos: 0, cursos: [] });
+    const filtro = { periodo_id: periodo._id, ...(req.user.rol === 'docente' && { docente_id: req.user._id }) };
     const cursos = await Curso.find(filtro)
       .select('-material')
       .populate([
@@ -99,6 +109,7 @@ module.exports = {
   async quitar(req, res) {
     const ids = Array.isArray(req.body?.alumno_ids) ? req.body.alumno_ids.map(String) : [];
     if (!ids.length) throw AppError.badRequest('Selecciona al menos un alumno');
+    await asegurarCursoAbierto(req.params.id);
     const r = await Inscripcion.updateMany({ curso_id: req.params.id, alumno_id: { $in: ids }, estado: 'cursando' }, { $set: { estado: 'baja' } });
     for (const alumno_id of ids) {
       await bitacora.registrar({ entidad: 'inscripcion', entidad_id: req.params.id, alumno_id, accion: 'baja_de_curso', descripcion: 'Quitado del curso', user: req.user, motivo: req.body?.motivo });
@@ -108,14 +119,14 @@ module.exports = {
 
   // ---------- Material (embebido en el curso) ----------
   async agregarMaterial(req, res) {
-    const curso = await asegurarDocenteDelCurso(req.user, req.params.id);
+    const curso = await asegurarDocenteDelCurso(req.user, req.params.id, { editar: true });
     asegurarRefEnPrefijo(req.body.url, `cursos/${curso._id}/material/`);
     curso.material.push(req.body);
     await curso.save();
     res.status(201).json(curso.material[curso.material.length - 1]);
   },
   async actualizarMaterial(req, res) {
-    const curso = await asegurarDocenteDelCurso(req.user, req.params.id);
+    const curso = await asegurarDocenteDelCurso(req.user, req.params.id, { editar: true });
     const m = curso.material.id(req.params.materialId);
     if (!m) throw AppError.notFound('Material no encontrado');
     if (req.body.url) asegurarRefEnPrefijo(req.body.url, `cursos/${curso._id}/material/`);
@@ -124,7 +135,7 @@ module.exports = {
     res.json(m);
   },
   async eliminarMaterial(req, res) {
-    const curso = await asegurarDocenteDelCurso(req.user, req.params.id);
+    const curso = await asegurarDocenteDelCurso(req.user, req.params.id, { editar: true });
     const m = curso.material.id(req.params.materialId);
     if (!m) throw AppError.notFound('Material no encontrado');
     m.deleteOne();
@@ -154,7 +165,7 @@ module.exports = {
     res.json(datos);
   },
   async pasarLista(req, res) {
-    await asegurarDocenteDelCurso(req.user, req.params.id);
+    await asegurarDocenteDelCurso(req.user, req.params.id, { editar: true });
     res.json(await escolar.pasarLista(req.params.id, req.body.fecha, req.body.registros));
   },
 
@@ -169,11 +180,11 @@ module.exports = {
     res.json({ actividades, inscripciones, entregas });
   },
   async publicarCorte(req, res) {
-    await asegurarDocenteDelCurso(req.user, req.params.id);
+    await asegurarDocenteDelCurso(req.user, req.params.id, { editar: true });
     res.json(await calificacion.publicarCorte(req.params.id, req.params.corte, req.user));
   },
   async recalcular(req, res) {
-    await asegurarDocenteDelCurso(req.user, req.params.id);
+    await asegurarDocenteDelCurso(req.user, req.params.id, { editar: true });
     await calificacion.recalcularCurso(req.params.id);
     res.json({ ok: true });
   },
@@ -182,6 +193,7 @@ module.exports = {
   async asignarDocente(req, res) {
     const curso = await Curso.findById(req.params.id);
     if (!curso) throw AppError.notFound();
+    await asegurarCursoAbierto(curso);
     const antes = curso.docente_id;
     curso.docente_id = req.body.docente_id;
     await curso.save();

@@ -25,6 +25,13 @@ module.exports = crearCrud(Aviso, {
       data.fecha_publicacion = data.fecha_publicacion ? new Date(data.fecha_publicacion) : new Date();
       if (data.fecha_publicacion > new Date()) data.estado = 'programado';
     }
+    // RF16: cada segmento necesita sus datos (qué periodo, qué semestre, qué situación…)
+    if (data.destinatarios) {
+      const d = data.destinatarios;
+      if (['periodo', 'grupo', 'curso'].includes(d.alcance) && !d.ids?.length) throw AppError.badRequest(`Elige al menos un ${d.alcance}`);
+      if (d.alcance === 'semestre' && !d.niveles?.length) throw AppError.badRequest('Elige al menos un semestre');
+      if (d.alcance === 'situacion' && !d.situaciones?.length) throw AppError.badRequest('Elige al menos una situación escolar');
+    }
     if (req.user.rol === 'docente' && data.destinatarios) {
       const ids = data.destinatarios.ids || [];
       if (data.destinatarios.alcance !== 'curso') throw AppError.forbidden('Los docentes solo pueden enviar avisos a sus cursos');

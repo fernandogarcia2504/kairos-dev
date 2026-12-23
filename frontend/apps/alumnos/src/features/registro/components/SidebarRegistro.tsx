@@ -10,7 +10,7 @@ export function SidebarRegistro({ actual, completos, habilitado, pie }: { actual
     <aside className="sticky top-0 flex h-screen shrink-0 flex-col justify-between overflow-y-auto bg-sidebar px-5 pt-10 pb-8" style={{ width: ANCHO_SIDEBAR }}>
       <div className="flex flex-col gap-8">
         <EncabezadoEscuela nombre={ESCUELA.nombre} subtitulo={ESCUELA.ciclo} />
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="flex flex-col text-[42px] leading-[1.2] whitespace-nowrap">
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="flex flex-col text-[36px] leading-[1.15] whitespace-nowrap">
           <span className="font-normal text-sobre-oscuro">Empieza tu</span>
           <span className="font-bold text-marca">Proceso.</span>
         </motion.div>

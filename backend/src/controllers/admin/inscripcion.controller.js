@@ -15,14 +15,14 @@ module.exports = {
   async ajustarCalificacion(req, res) {
     const insc = await Inscripcion.findById(req.params.id);
     if (!insc) throw AppError.notFound();
-    await asegurarDocenteDelCurso(req.user, insc.curso_id);
+    await asegurarDocenteDelCurso(req.user, insc.curso_id, { editar: true });
     res.json(await calificacion.ajustarCalificacion(req.params.id, req.params.corte, req.body.calificacion, req.user));
   },
 
   async observaciones(req, res) {
     const insc = await Inscripcion.findById(req.params.id);
     if (!insc) throw AppError.notFound();
-    await asegurarDocenteDelCurso(req.user, insc.curso_id);
+    await asegurarDocenteDelCurso(req.user, insc.curso_id, { editar: true });
     insc.observaciones = String(req.body.observaciones ?? '').slice(0, 2000);
     await insc.save();
     res.json(insc);

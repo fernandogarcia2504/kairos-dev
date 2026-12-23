@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { formato } from '@kairos/api';
-import { Buscador, Button, Card, Chip, EncabezadoPagina, EncabezadoTabla, EstadoError, EstadoVacio, Pagina, Segmentado, Select, Skeleton, type EstadoChip } from '@kairos/ui';
+import { Buscador, Button, Card, Chip, EncabezadoPagina, EncabezadoTabla, EstadoError, EstadoVacio, Pagina, Segmentado, Select, Skeleton, type EstadoChip, escalonado } from '@kairos/ui';
 import { useCargos, usePagos, usePorValidar, type CargoAdmin, type PagoAdmin } from './api';
 import { TarjetaPorValidar } from './components/TarjetaPorValidar';
 import { ModalRegistrarPago } from './components/ModalRegistrarPago';
@@ -172,7 +172,7 @@ export default function PagosPage() {
           ) : !datos?.datos.length ? (
             <EstadoVacio className="py-12" titulo={pestana === 'vencidos' ? 'No hay cargos vencidos' : 'Sin movimientos con estos filtros'} descripcion={pestana === 'vencidos' ? 'Todos están al corriente. 🎉' : 'Prueba con otro mes, método o búsqueda.'} />
           ) : (
-            <motion.div animate={{ opacity: activa.isFetching ? 0.6 : 1 }}>
+            <motion.div initial="inicial" animate="visible" variants={escalonado} style={{ opacity: activa.isFetching ? 0.6 : 1, transition: 'opacity 0.2s' }}>
               <AnimatePresence initial={false} mode="popLayout">
                 {pestana === 'vencidos'
                   ? (datos.datos as CargoAdmin[]).map((c) => <FilaVencido key={c._id} c={c} onCobrar={() => setRegistrar({ alumno: c.alumno_id })} />)

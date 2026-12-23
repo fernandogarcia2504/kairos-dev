@@ -14,6 +14,17 @@ const lista = z
   .default('')
   .transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean));
 
+// Duración de un JWT. jsonwebtoken lee un texto solo con números como MILISEGUNDOS ("900" = 0.9 s),
+// lo que cerraba la sesión en segundos. Aquí un número sin unidad se toma como segundos y se exige
+// un formato claro: 30s, 15m, 1h, 7d (con o sin espacio). Un valor inválido detiene el arranque.
+const duracion = (porDefecto) =>
+  z
+    .string()
+    .trim()
+    .default(porDefecto)
+    .refine((v) => /^\d+\s*(s|m|h|d|w)?$/i.test(v), 'Usa un número con unidad: 30s, 15m, 1h o 7d')
+    .transform((v) => (/^\d+$/.test(v) ? `${v}s` : v.replace(/\s+/g, '').toLowerCase()));
+
 const secreto = z.string().min(32, 'Los secretos JWT deben tener al menos 32 caracteres');
 
 const schema = z.object({
@@ -34,8 +45,8 @@ const schema = z.object({
   JWT_ALUMNOS_REFRESH_SECRET: secreto,
   JWT_ADMIN_ACCESS_SECRET: secreto,
   JWT_ADMIN_REFRESH_SECRET: secreto,
-  JWT_ACCESS_EXPIRA: z.string().default('15m'),
-  JWT_REFRESH_EXPIRA: z.string().default('7d'),
+  JWT_ACCESS_EXPIRA: duracion('1h'),
+  JWT_REFRESH_EXPIRA: duracion('7d'),
   COOKIE_SECURE: bool,
 
   BCRYPT_ROUNDS: z.coerce.number().min(10).default(12),
@@ -52,6 +63,12 @@ const schema = z.object({
   EXAMEN_GRACIA_MIN: z.coerce.number().default(2),
   FOLIO_PREFIJO: z.string().default('KAI'),
   DOCUMENTOS_REQUERIDOS: lista,
+  // RN04: máximo de materias reprobadas en el último periodo cerrado para poder reinscribirse
+  REINSCRIPCION_MAX_REPROBADAS: z.coerce.number().int().min(0).default(2),
+  // Versiones vigentes del aviso de privacidad (RNF2) y de las condiciones de inscripción (HU05).
+  // Cambiarlas cuando cambie el texto: queda guardada la versión que aceptó cada persona.
+  AVISO_PRIVACIDAD_VERSION: z.string().min(1).default('2026-01'),
+  CONDICIONES_INSCRIPCION_VERSION: z.string().min(1).default('2026-01'),
 
   // Archivos (S3 o compatible: R2, MinIO, DigitalOcean Spaces). Vacío = subidas responden 503
   S3_BUCKET: z.string().default(''),
@@ -66,7 +83,6 @@ const schema = z.object({
 
   // Dashboard: meta de ingresos mensual en MXN (opcional; dibuja la línea punteada de la gráfica)
   META_INGRESOS_MENSUAL: z.coerce.number().nonnegative().optional(),
-  ZONA_HORARIA: z.string().default('America/Mexico_City'),
 });
 
 const parsed = schema.safeParse(process.env);

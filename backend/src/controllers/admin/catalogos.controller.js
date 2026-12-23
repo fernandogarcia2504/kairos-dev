@@ -3,6 +3,8 @@ const { Periodo, Materia, Grupo, Curso, ConceptoPago, Cargo, Alumno } = require(
 const crearCrud = require('../crud.factory');
 const AppError = require('../../utils/AppError');
 const escolar = require('../../services/escolar.service');
+const periodoSrv = require('../../services/periodo.service');
+const { asegurarPeriodoAbierto } = require('../../services/permisos');
 
 const enUso = (mensaje) => {
   throw AppError.conflict(mensaje);
@@ -13,11 +15,28 @@ const periodos = crearCrud(Periodo, {
   filtros: ['estado', 'ciclo'],
   orden: { fecha_inicio: -1 },
   entidad: 'periodo',
+  // RN06: un periodo cerrado es solo histórico (no se edita ni se reabre). Solo se cierra con POST /periodos/:id/cerrar.
+  antesDeGuardar: async (data, req, doc) => {
+    if (doc?.estado === 'cerrado') enUso('El periodo está cerrado: solo es histórico');
+    if (data.estado === 'cerrado') throw AppError.badRequest('Para cerrar el periodo usa la acción "Cerrar periodo"');
+    if (data.estado === 'activo' && doc?.estado !== 'activo' && (await Periodo.exists({ estado: 'activo', _id: { $ne: doc?._id } }))) {
+      enUso('Ya hay un periodo activo. Ciérralo primero o usa "Pasar al siguiente semestre"');
+    }
+    if (data.fecha_inicio && data.fecha_fin && new Date(data.fecha_fin) <= new Date(data.fecha_inicio)) throw AppError.badRequest('La fecha de fin debe ser posterior al inicio');
+  },
   antesDeEliminar: async (doc) => {
+    if (doc.estado === 'cerrado') enUso('El periodo está cerrado: solo es histórico');
     if (await Grupo.exists({ periodo_id: doc._id })) enUso('El periodo tiene grupos');
   },
 });
 periodos.cerrar = async (req, res) => res.json(await escolar.cerrarPeriodo(req.params.id, req.user));
+// Semestres del ciclo (Ago–Ene y Feb–Jul). body.anio = año en que inicia el ciclo; por defecto el ciclo de hoy.
+periodos.generar = async (req, res) => {
+  const anio = req.body?.anio != null ? Number(req.body.anio) : undefined;
+  res.status(201).json(await periodoSrv.generarSemestres(anio != null ? { anio } : {}, req.user));
+};
+periodos.activar = async (req, res) => res.json(await periodoSrv.activar(req.params.id, req.user));
+periodos.siguiente = async (req, res) => res.json(await periodoSrv.pasarAlSiguiente(req.user));
 
 const materias = crearCrud(Materia, {
   campos: ['clave', 'nombre', 'nivel', 'descripcion', 'imagen_url', 'activa'],
@@ -35,7 +54,12 @@ const grupos = crearCrud(Grupo, {
   orden: { nivel: 1, nombre: 1 },
   populate: [{ path: 'docente_titular_id', select: 'nombre_completo' }],
   entidad: 'grupo',
+  antesDeGuardar: async (data, req, doc) => {
+    if (doc) await asegurarPeriodoAbierto(doc.periodo_id); // RN06
+    await asegurarPeriodoAbierto(data.periodo_id);
+  },
   antesDeEliminar: async (doc) => {
+    await asegurarPeriodoAbierto(doc.periodo_id);
     if (await Curso.exists({ grupo_id: doc._id })) enUso('El grupo tiene cursos');
     if (await Alumno.exists({ 'academico.grupo_actual_id': doc._id })) enUso('El grupo tiene alumnos');
   },

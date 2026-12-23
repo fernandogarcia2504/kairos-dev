@@ -14,6 +14,8 @@ const MENU: Record<'admin' | 'docente', ItemNav[]> = {
     { to: '/avisos', texto: 'Avisos' },
     { to: '/estudiantes', texto: 'Estudiantes' },
     { to: '/aspirantes', texto: 'Aspirantes' },
+    { to: '/reinscripciones', texto: 'Reinscripciones' },
+    { to: '/catalogos', texto: 'Catálogos' },
   ],
   docente: [
     { to: '/', texto: 'Dashboard', exacto: true },
@@ -40,7 +42,7 @@ export function PortalLayout() {
         escuela={<EncabezadoEscuela nombre={ESCUELA.nombre} subtitulo={ESCUELA.ciclo} />}
         items={items}
         pie={
-          <Button variante="marca" className="self-start" cargando={logout.isPending} onClick={() => logout.mutate(undefined, { onSettled: () => navegar('/login', { replace: true }) })}>
+          <Button variante="marca" ancho cargando={logout.isPending} onClick={() => logout.mutate(undefined, { onSettled: () => navegar('/login', { replace: true }) })}>
             Cerrar sesión
           </Button>
         }

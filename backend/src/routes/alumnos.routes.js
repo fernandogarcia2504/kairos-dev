@@ -36,11 +36,14 @@ const asp = autorizar('aspirante');
 r.get('/solicitud', asp, aspirante.miSolicitud);
 r.put('/solicitud', asp, validate({ body: v.aspirante.datos }), aspirante.actualizarDatos);
 r.put('/solicitud/documentos/:tipo', asp, validate({ params: v.aspirante.documentoParams, body: v.aspirante.subirDocumento }), aspirante.subirDocumento);
-r.post('/solicitud/enviar', asp, aspirante.enviar);
+r.post('/solicitud/enviar', asp, validate({ body: v.aspirante.enviar }), aspirante.enviar);
+r.post('/solicitud/condiciones', asp, aspirante.aceptarCondiciones); // HU05
 
 // ---------- Estudiante ----------
 const e = autorizar('estudiante');
-r.get('/expediente', e, est.expediente);
+// Consulta: también baja temporal y egresados (expediente, calificaciones, pagos y avisos)
+const consulta = autorizar('estudiante', 'baja_temporal', 'egresado');
+r.get('/expediente', consulta, est.expediente);
 r.get('/cursos', e, est.misCursos);
 r.get('/cursos/:cursoId', e, conCurso, est.detalleCurso);
 r.get('/cursos/:cursoId/entregas', e, conCurso, est.misEntregas);
@@ -55,11 +58,15 @@ r.post('/actividades/:id/entregas', e, conId, validate({ body: v.entrega.tarea }
 r.post('/actividades/:id/intentos', e, conId, est.iniciarExamen);
 r.post('/entregas/:id/enviar', e, conId, validate({ body: v.entrega.examen }), est.enviarExamen);
 r.get('/entregas/:id/resultado', e, conId, est.resultadoExamen);
-r.get('/calificaciones', e, est.misCalificaciones);
-r.get('/cargos', e, est.misCargos);
-r.get('/pagos', e, est.misPagos);
-r.post('/pagos/checkout', e, validate({ body: v.pago.checkout }), est.checkout);
-const todos = autorizar('estudiante', 'aspirante');
+r.get('/calificaciones', consulta, est.misCalificaciones);
+r.get('/cargos', consulta, est.misCargos);
+r.get('/pagos', consulta, est.misPagos);
+r.post('/pagos/checkout', consulta, validate({ body: v.pago.checkout }), est.checkout);
+// Reinscripción (HU11, RF10, RN04)
+r.get('/reinscripcion', consulta, est.miReinscripcion);
+r.post('/reinscripcion', e, validate({ body: v.reinscripcion.solicitar }), est.solicitarReinscripcion);
+r.post('/reinscripcion/:id/cancelar', e, conId, est.cancelarReinscripcion);
+const todos = autorizar('estudiante', 'aspirante', 'baja_temporal', 'egresado');
 r.get('/avisos', todos, est.misAvisos);
 r.put('/avisos/:id/enterado', todos, conId, est.marcarEnterado);
 r.delete('/avisos/:id/enterado', todos, conId, est.marcarEnterado);

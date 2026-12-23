@@ -135,6 +135,8 @@ export default function MisCursosPage() {
         </div>
       ) : q.isError ? (
         <EstadoError onReintentar={() => q.refetch()} />
+      ) : !anterior && !q.data?.periodo ? (
+        <EstadoVacio titulo="No hay un periodo activo" descripcion="Cuando Control Escolar abra el siguiente semestre, tus cursos aparecerán aquí." />
       ) : anterior && !anteriores.length ? (
         <EstadoVacio titulo="Aún no hay ciclos anteriores" descripcion="Cuando Control Escolar cierre un ciclo, sus cursos aparecerán aquí." />
       ) : !grupos.length ? (

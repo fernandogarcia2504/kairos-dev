@@ -41,8 +41,13 @@ const aspirante = {
     nombre_completo: z.string().trim().min(3).max(150),
     telefono: z.string().trim().regex(/^\+?\d[\d\s-]{8,15}$/, 'Teléfono inválido'),
     email: z.string().email().optional(),
-    nivel_solicitado: z.coerce.number().int().min(1).max(6),
+    nivel_solicitado: z.coerce.number().int().min(1).max(6).optional(), // RN11: el servidor siempre usa 1
+    // RNF2: aviso de privacidad aceptado al registrarse
+    acepto_privacidad: z.literal(true, { errorMap: () => ({ message: 'Debes aceptar el aviso de privacidad' }) }),
   }),
+  enviar: z.object({ acepto_condiciones: z.boolean().optional() }),
+  // RF07: clave de un estado asignable a mano, o "automatico" para volver al estado que dictan los documentos
+  cambiarEstado: z.object({ estado: z.string().trim().min(1).max(40), motivo: z.string().trim().min(3).max(300) }),
   datos: z.object({
     nombre_completo: z.string().trim().min(3).max(150).optional(),
     expediente: z
@@ -71,6 +76,49 @@ const aspirante = {
     .refine((d) => d.estado === 'aceptado' || d.motivo_rechazo, { message: 'Indica el motivo del rechazo', path: ['motivo_rechazo'] }),
   aceptar: z.object({ grupo_id: objectId, fecha_inicio: fecha.optional(), fecha_vencimiento_inscripcion: fecha.optional() }),
   rechazar: z.object({ motivo: z.string().min(3).max(300) }),
+};
+
+const colorEstado = z.enum(['neutro', 'info', 'advertencia', 'exito', 'peligro']);
+const estadoAdmision = {
+  claveParam: z.object({ clave: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/, 'clave inválida') }),
+  crear: z.object({
+    clave: z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_]{1,39}$/, 'Solo minúsculas, números y guion bajo'),
+    nombre: z.string().trim().min(2).max(60),
+    descripcion: z.string().trim().max(300).optional(),
+    mensaje_aspirante: z.string().trim().max(500).optional(),
+    color: colorEstado.optional(),
+    orden: z.coerce.number().int().min(0).max(1000).optional(),
+  }),
+  actualizar: z.object({
+    nombre: z.string().trim().min(2).max(60).optional(),
+    descripcion: z.string().trim().max(300).optional(),
+    mensaje_aspirante: z.string().trim().max(500).optional(),
+    color: colorEstado.optional(),
+    orden: z.coerce.number().int().min(0).max(1000).optional(),
+    activo: z.boolean().optional(),
+  }),
+};
+
+// RF19 / HU23
+const movimiento = {
+  crear: z
+    .object({
+      tipo: z.enum(['baja_temporal', 'baja_definitiva', 'reingreso', 'reincorporacion']),
+      motivo: z.string().trim().min(3).max(300),
+      grupo_id: objectId.optional(), // reingreso / reincorporación: grupo al que regresa
+    }),
+  cambiarGrupo: z.object({ grupo_id: objectId, motivo: z.string().trim().min(3, 'Escribe el motivo').max(300), conservar_calificaciones: z.boolean().optional() }),
+  asignarGrupo: z.object({ alumno_ids: z.array(objectId).min(1, 'Elige al menos un estudiante').max(100) }),
+  egreso: z.object({ observaciones: z.string().trim().max(500).optional(), fecha: fecha.optional() }),
+};
+
+// RF10 / RN04
+const reinscripcion = {
+  solicitar: z.object({ periodo_destino_id: objectId, comentario: z.string().trim().max(500).optional() }),
+  revisar: z
+    .object({ decision: z.enum(['aprobar', 'rechazar']), motivo: z.string().trim().max(300).optional() })
+    .refine((d) => d.decision === 'aprobar' || (d.motivo && d.motivo.length >= 3), { message: 'Indica el motivo del rechazo', path: ['motivo'] }),
+  registrar: z.object({ grupo_id: objectId }),
 };
 
 const personal = {
@@ -162,4 +210,4 @@ const archivo = {
   url: z.object({ ref: refArchivo, descargar: z.enum(['true', 'false']).optional(), nombre: z.string().max(200).optional() }),
 };
 
-module.exports = { objectId, idParam, refArchivo, archivo, auth, aspirante, personal, pago, entrega, escolar };
+module.exports = { objectId, idParam, refArchivo, archivo, auth, aspirante, estadoAdmision, movimiento, reinscripcion, personal, pago, entrega, escolar };

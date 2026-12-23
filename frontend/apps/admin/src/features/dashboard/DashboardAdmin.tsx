@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import { formato } from '@kairos/api';
-import { Button, Card, CardHeader, EncabezadoPagina, Escalonado, EstadoError, KpiCard, NumeroAnimado, Pagina, ProgressBar, Select, Skeleton, avisar, cn } from '@kairos/ui';
+import { Button, Card, CardHeader, EncabezadoPagina, Escalonado, EstadoError, KpiCard, NumeroAnimado, Pagina, ProgressBar, Select, Skeleton, avisar, cn, escalonado } from '@kairos/ui';
 import { useRecordatorio, useResumen, type ResumenNegocio } from './api';
 import { GraficaIngresos, nombreMes } from './Grafica';
 
@@ -178,7 +178,7 @@ export default function DashboardAdmin() {
       ) : q.isError || !r ? (
         <EstadoError onReintentar={() => q.refetch()} />
       ) : (
-        <motion.div animate={{ opacity: q.isFetching ? 0.6 : 1 }} className="flex flex-col gap-6">
+        <motion.div initial="inicial" animate="visible" variants={escalonado} style={{ opacity: q.isFetching ? 0.6 : 1, transition: 'opacity 0.2s' }} className="flex flex-col gap-6">
           <Escalonado className="grid grid-cols-4 gap-4">
             <KpiCard
               etiqueta="Ingresos del mes"

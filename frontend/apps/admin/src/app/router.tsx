@@ -19,6 +19,7 @@ const EstudiantesPage = lazy(() => import('@/features/estudiantes/EstudiantesPag
 const EstudiantePage = lazy(() => import('@/features/estudiantes/EstudiantePage'));
 const AspirantesPage = lazy(() => import('@/features/aspirantes/AspirantesPage'));
 const AspirantePage = lazy(() => import('@/features/aspirantes/AspirantePage'));
+const ReinscripcionesPage = lazy(() => import('@/features/reinscripciones/ReinscripcionesPage'));
 const CatalogosPage = lazy(() => import('@/features/catalogos/CatalogosPage'));
 // Maestros (fase 5)
 const DashboardMaestro = lazy(() => import('@/features/maestro/DashboardMaestro'));
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
       { path: 'estudiantes/:id', element: <PorRol admin={s(<EstudiantePage />)} /> },
       { path: 'aspirantes', element: <PorRol admin={s(<AspirantesPage />)} /> },
       { path: 'aspirantes/:id/*', element: <PorRol admin={s(<AspirantePage />)} /> },
+      { path: 'reinscripciones', element: <PorRol admin={s(<ReinscripcionesPage />)} /> },
       { path: 'catalogos', element: <PorRol admin={s(<CatalogosPage />)} /> },
       { path: 'evaluaciones/*', element: <PorRol docente={s(<EvaluacionesMaestro />)} /> },
       { path: 'calificaciones', element: <PorRol docente={s(<CalificacionesMaestro />)} /> },

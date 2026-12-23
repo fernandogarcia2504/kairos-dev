@@ -130,7 +130,7 @@ export default function ExpedientePage() {
           <Card padding="p-6" className="flex w-full items-center gap-6">
             <Foto e={e} />
             <div className="flex min-w-0 flex-col items-start gap-3">
-              <Chip estado="neutro">{e.academico?.nivel_actual ? `${NIVEL[e.academico.nivel_actual] ?? `${e.academico.nivel_actual}.º`} cuatrimestre` : 'Aspirante'}</Chip>
+              <Chip estado="neutro">{e.academico?.nivel_actual ? `${NIVEL[e.academico.nivel_actual] ?? `${e.academico.nivel_actual}.º`} semestre` : 'Aspirante'}</Chip>
               <div className="flex gap-10">
                 <Dato etiqueta="Matrícula" grande>
                   {e.matricula}

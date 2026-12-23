@@ -26,7 +26,7 @@ function Layout() {
   const actual = PASOS.find((p) => p.ruta === ruta)?.ruta ?? null;
 
   const salir = (
-    <Button variante="marca" className="self-start" cargando={logout.isPending} onClick={() => logout.mutate()}>
+    <Button variante="marca" ancho cargando={logout.isPending} onClick={() => logout.mutate()}>
       Guardar y salir
     </Button>
   );

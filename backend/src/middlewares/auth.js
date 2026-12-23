@@ -6,7 +6,7 @@ const PORTALES = require('../services/portales');
 const tokens = require('../services/token.service');
 
 const autenticar = (portal) => async (req, res, next) => {
-  const token = req.cookies?.[tokens.COOKIE_ACCESS];
+  const token = req.cookies?.[tokens.COOKIE_ACCESS(portal)];
   if (!token) throw AppError.unauthorized();
 
   let payload;

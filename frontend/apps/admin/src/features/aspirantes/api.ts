@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Alumno, ConceptoPago, Documento, EstadoSolicitud, TipoDocumento } from '@kairos/api';
+import type { Alumno, ConceptoPago, Documento, EstadoAdmision, EstadoSolicitud, TipoDocumento } from '@kairos/api';
 import type { EstadoChip } from '@kairos/ui';
 import { api } from '@/shared/api';
 import type { Pagina } from '@/shared/catalogos';
@@ -10,7 +10,17 @@ export type AspiranteLista = Pick<Alumno, '_id' | 'folio' | 'nombre_completo' | 
   tiene_claves: boolean;
   createdAt: string;
 };
-export type AspiranteDetalle = Alumno & { solicitud: NonNullable<Alumno['solicitud']>; tiene_claves: boolean; clave_expira_en: string | null; createdAt: string; documentos: (Documento & { fecha_subida?: string })[] };
+export type AspiranteDetalle = Alumno & {
+  solicitud: NonNullable<Alumno['solicitud']>;
+  tiene_claves: boolean;
+  clave_expira_en: string | null;
+  createdAt: string;
+  documentos: (Documento & { fecha_subida?: string })[];
+  /** HU05: ¿aceptó las condiciones de inscripción vigentes? */
+  condiciones_vigentes?: boolean;
+  /** RF07: nombre y color del estado actual según el catálogo */
+  estado_info?: EstadoAdmision | null;
+};
 export interface ResumenAspirantes {
   por_estado: Partial<Record<EstadoSolicitud, number>>;
   nuevas_7_dias: number;
@@ -66,21 +76,60 @@ export function useAceptarAspirante(id: string) {
     onSuccess: () => (inv(), qc.invalidateQueries({ queryKey: ['alumnos'] }), qc.invalidateQueries({ queryKey: ['cursos'] })),
   });
 }
+// ---------- Estados de admisión (RF07) ----------
+export const useEstadosAdmision = (todos = false) =>
+  useQuery({ queryKey: ['estados-admision', todos], queryFn: () => api.get<EstadoAdmision[]>('/estados-admision', todos ? { todos: 'true' } : undefined), staleTime: 60_000 });
+export const useEstadosAsignables = () => useQuery({ queryKey: ['estados-admision', 'asignables'], queryFn: () => api.get<EstadoAdmision[]>('/estados-admision/asignables'), staleTime: 60_000 });
+
+export function useCambiarEstadoSolicitud(id: string) {
+  const inv = useInvalidar(id);
+  return useMutation({ mutationFn: (d: { estado: string; motivo: string }) => api.patch<Alumno['solicitud']>(`/aspirantes/${id}/estado`, d), onSuccess: inv });
+}
+
+function useInvalidarEstados() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ['estados-admision'] });
+}
+export function useCrearEstadoAdmision() {
+  const inv = useInvalidarEstados();
+  return useMutation({ mutationFn: (d: Partial<EstadoAdmision>) => api.post<EstadoAdmision>('/estados-admision', d), onSuccess: inv });
+}
+export function useActualizarEstadoAdmision() {
+  const inv = useInvalidarEstados();
+  return useMutation({ mutationFn: ({ clave, ...d }: Partial<EstadoAdmision> & { clave: string }) => api.put<EstadoAdmision>(`/estados-admision/${clave}`, d), onSuccess: inv });
+}
+export function useEliminarEstadoAdmision() {
+  const inv = useInvalidarEstados();
+  return useMutation({ mutationFn: (clave: string) => api.del(`/estados-admision/${clave}`), onSuccess: inv });
+}
+
 export function useRechazarSolicitud(id: string) {
   const inv = useInvalidar(id);
   return useMutation({ mutationFn: (motivo: string) => api.post(`/aspirantes/${id}/rechazar`, { motivo }), onSuccess: inv });
 }
 
-export const ESTADO_SOLICITUD: Record<EstadoSolicitud | 'por_revisar' | 'incompleto', { t: string; c: EstadoChip }> = {
+export const ESTADO_SOLICITUD: Record<string, { t: string; c: EstadoChip }> = {
   registrada: { t: 'Incompleto', c: 'neutro' },
   incompleto: { t: 'Incompleto', c: 'neutro' },
   en_revision: { t: 'Por revisar', c: 'advertencia' },
   por_revisar: { t: 'Por revisar', c: 'advertencia' },
   con_observaciones: { t: 'Con observaciones', c: 'peligro' },
   lista: { t: 'Listo para aceptar', c: 'info' },
+  en_espera: { t: 'En espera', c: 'advertencia' },
   aceptada: { t: 'Aceptado', c: 'exito' },
   rechazada: { t: 'Rechazado', c: 'peligro' },
 };
+
+const AUTOMATICOS = ['registrada', 'en_revision', 'con_observaciones', 'lista'];
+/** ¿Es un estado puesto a mano ("en espera" o configurable)? */
+export const esEstadoManual = (e: EstadoSolicitud) => !AUTOMATICOS.includes(e) && e !== 'aceptada' && e !== 'rechazada';
+
+/** Chip de cualquier estado: los conocidos con su texto; los configurables con el nombre y color del catálogo. */
+export function chipEstado(clave: string, catalogo?: EstadoAdmision[] | null, info?: EstadoAdmision | null): { t: string; c: EstadoChip } {
+  const c = info?.clave === clave ? info : catalogo?.find((e) => e.clave === clave);
+  if (c && esEstadoManual(clave)) return { t: c.nombre, c: c.color };
+  return ESTADO_SOLICITUD[clave] ?? (c ? { t: c.nombre, c: c.color } : { t: clave.replace(/_/g, ' '), c: 'neutro' });
+}
 
 export const DOCUMENTO: Record<TipoDocumento, string> = {
   acta: 'Acta de nacimiento',

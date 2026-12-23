@@ -1,7 +1,7 @@
 import type { Curso, Dia } from '@kairos/api';
 
 const ORD = ['', '1.er', '2.º', '3.er', '4.º', '5.º', '6.º'];
-/** Nombre del nivel como en el diseño de administración ("3.er semestre"). Cambia la palabra aquí si usan cuatrimestres. */
+/** Nombre del nivel como en el diseño de administración ("3.er semestre"). */
 export const UNIDAD = 'semestre';
 export const nombreNivel = (n?: number) => (n ? `${ORD[n] ?? `${n}.º`} ${UNIDAD}` : '');
 

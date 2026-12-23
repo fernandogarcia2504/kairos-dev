@@ -24,10 +24,10 @@ function prepararExamen(data) {
   data.valor_puntos = data.preguntas.reduce((s, p) => s + Number(p.puntos || 0), 0);
 }
 
-async function cargar(id, user, conRespuestas = false) {
+async function cargar(id, user, conRespuestas = false, { editar = false } = {}) {
   const base = await Actividad.findById(id).select('tipo curso_id');
   if (!base) throw AppError.notFound('Actividad no encontrada');
-  await asegurarDocenteDelCurso(user, base.curso_id);
+  await asegurarDocenteDelCurso(user, base.curso_id, { editar });
   if (base.tipo === 'examen' && conRespuestas) return Examen.findById(id).select('+preguntas.respuesta_correcta');
   return Actividad.findById(id);
 }
@@ -67,7 +67,7 @@ module.exports = {
 
     const creadas = [];
     for (const cursoId of cursoIds) {
-      await asegurarDocenteDelCurso(req.user, cursoId);
+      await asegurarDocenteDelCurso(req.user, cursoId, { editar: true });
       creadas.push(await Actividad.create({ ...data, tipo, curso_id: cursoId, creado_por: req.user._id }));
     }
     res.status(201).json(creadas.length === 1 ? creadas[0] : creadas);
@@ -75,7 +75,7 @@ module.exports = {
 
   // El tipo no se cambia: para convertir una tarea en examen se crea una actividad nueva.
   async actualizar(req, res) {
-    const act = await cargar(req.params.id, req.user, true);
+    const act = await cargar(req.params.id, req.user, true, { editar: true });
     if (req.body.tipo && req.body.tipo !== act.tipo) throw AppError.badRequest('No se puede cambiar el tipo; crea una actividad nueva');
     const data = pick(req.body, [...COMUNES, ...POR_TIPO[act.tipo]]);
     if (act.tipo === 'examen') {
@@ -90,7 +90,7 @@ module.exports = {
   },
 
   async eliminar(req, res) {
-    const act = await cargar(req.params.id, req.user);
+    const act = await cargar(req.params.id, req.user, false, { editar: true });
     if (await Entrega.exists({ actividad_id: act._id })) {
       throw AppError.conflict('La actividad ya tiene entregas; cámbiala a borrador en lugar de borrarla');
     }

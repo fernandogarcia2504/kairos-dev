@@ -4,10 +4,12 @@ const AppError = require('../utils/AppError');
 const { Alumno, Grupo, Curso, Inscripcion, Periodo } = require('../models');
 const bitacora = require('./bitacora.service');
 const calificacion = require('./calificacion.service');
+const { asegurarCursoAbierto, asegurarPeriodoAbierto } = require('./permisos');
 
 async function inscribir(cursoId, alumnoIds) {
   const curso = await Curso.findById(cursoId);
   if (!curso) throw AppError.notFound('Curso no encontrado');
+  await asegurarCursoAbierto(curso); // RN06
   const validos = await Alumno.find({ _id: { $in: alumnoIds }, estado: 'estudiante' }).distinct('_id');
   if (curso.cupo_maximo) {
     const ocupados = await Inscripcion.countDocuments({ curso_id: cursoId, estado: { $ne: 'baja' } });
@@ -32,6 +34,8 @@ async function moverEstudiantes({ alumno_ids, curso_origen_id, destino_id, alcan
       const origen = await Curso.findById(curso_origen_id).session(session);
       const destino = await Curso.findById(destino_id).session(session);
       if (!origen || !destino) throw AppError.notFound('Curso no encontrado');
+      await asegurarCursoAbierto(origen); // RN06
+      await asegurarCursoAbierto(destino);
       if (!origen.materia_id.equals(destino.materia_id)) throw AppError.badRequest('El curso destino debe ser de la misma materia');
       for (const alumno_id of alumno_ids) {
         const insc = await Inscripcion.findOne({ alumno_id, curso_id: origen._id }).session(session);
@@ -50,6 +54,7 @@ async function moverEstudiantes({ alumno_ids, curso_origen_id, destino_id, alcan
       // Todo el grupo: cambia el grupo del alumno y todas sus inscripciones del periodo
       const grupo = await Grupo.findById(destino_id).session(session);
       if (!grupo) throw AppError.notFound('Grupo no encontrado');
+      await asegurarPeriodoAbierto(grupo.periodo_id); // RN06
       const cursosDestino = await Curso.find({ grupo_id: grupo._id }).session(session);
       for (const alumno_id of alumno_ids) {
         const alumno = await Alumno.findById(alumno_id).session(session);

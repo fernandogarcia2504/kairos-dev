@@ -80,7 +80,7 @@ export function Hero() {
           <motion.dl {...aparece(0.32)} className="mt-4 grid w-full max-w-[520px] grid-cols-3 gap-4 border-t border-sidebar-activo pt-6">
             {[
               ['100 %', 'en línea'],
-              ['6', 'cuatrimestres'],
+              ['6', 'semestres'],
               ['24/7', 'acceso al material'],
             ].map(([n, t]) => (
               <div key={t}>

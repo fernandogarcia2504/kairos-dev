@@ -127,10 +127,31 @@ async function rechazar(pagoId, motivo, user) {
 
 // ---------- EN LÍNEA ----------
 // El alumno elige cargos; el monto lo calcula el SERVIDOR (nunca se confía en el monto que mande el front).
+// Antes de abrir un checkout nuevo se cancelan en Stripe los intentos pendientes de esos cargos
+// (doble clic, otra pestaña, modal cerrado). Así nunca hay dos PaymentIntents cobrables para el mismo cargo.
+// Si Stripe no deja cancelarlo (ya se está procesando o se cobró), no se abre otro.
+async function cancelarIntentosPendientes(alumnoId, cargoIds) {
+  const pendientes = await Pago.find({ alumno_id: alumnoId, metodo: 'en_linea', estado: 'pendiente', 'cargos.cargo_id': { $in: cargoIds } });
+  for (const p of pendientes) {
+    if (p.pasarela?.id_transaccion) {
+      try {
+        await stripe.paymentIntents.cancel(p.pasarela.id_transaccion);
+      } catch {
+        throw AppError.conflict('Ya hay un pago en línea en proceso para este concepto. Espera unos minutos y revisa tu estado de cuenta.');
+      }
+    }
+    p.estado = 'rechazado';
+    p.motivo_rechazo = 'Reemplazado por un nuevo intento de pago';
+    p.pasarela.estado = 'canceled';
+    await p.save();
+  }
+}
+
 async function crearCheckout(alumnoId, cargoIds) {
   if (!stripe) throw new AppError(503, 'Pagos en línea no configurados');
   const cargos = await Cargo.find({ _id: { $in: cargoIds }, alumno_id: alumnoId, estado: { $in: ['pendiente', 'vencido'] } });
   if (!cargos.length || cargos.length !== new Set(cargoIds.map(String)).size) throw AppError.badRequest('Cargos inválidos o ya pagados');
+  await cancelarIntentosPendientes(alumnoId, cargos.map((c) => c._id));
 
   const aplicaciones = cargos.map((c) => ({ cargo_id: c._id, monto_aplicado: saldo(c) }));
   const monto = redondear2(aplicaciones.reduce((s, a) => s + a.monto_aplicado, 0));
@@ -138,11 +159,17 @@ async function crearCheckout(alumnoId, cargoIds) {
     alumno_id: alumnoId, cargos: aplicaciones, metodo: 'en_linea', monto, estado: 'pendiente',
     registrado_por: { tipo: 'alumno', id: alumnoId }, pasarela: { proveedor: 'stripe' },
   });
-  const intent = await stripe.paymentIntents.create({
-    amount: Math.round(monto * 100),
-    currency: 'mxn',
-    metadata: { pago_id: String(pago._id), alumno_id: String(alumnoId) },
-  });
+  let intent;
+  try {
+    intent = await stripe.paymentIntents.create({
+      amount: Math.round(monto * 100),
+      currency: 'mxn',
+      metadata: { pago_id: String(pago._id), alumno_id: String(alumnoId) },
+    });
+  } catch (err) {
+    await pago.deleteOne(); // sin PaymentIntent no hay nada que cobrar: no dejar un pago huérfano
+    throw err;
+  }
   pago.pasarela.id_transaccion = intent.id;
   pago.pasarela.estado = intent.status;
   await pago.save();
@@ -160,18 +187,31 @@ async function procesarWebhook(rawBody, firma) {
   }
   const intent = evento.data.object;
   const pago = await Pago.findOne({ 'pasarela.id_transaccion': intent.id });
-  if (!pago || pago.estado !== 'pendiente') return; // ya procesado o no es nuestro
+  if (!pago) return; // no es nuestro
 
   if (evento.type === 'payment_intent.succeeded') {
+    // Un intento rechazado por el banco puede cobrarse después en el mismo PaymentIntent:
+    // ese dinero sí entró, así que se aplica. Validado = ya procesado (Stripe reintenta eventos).
+    const recuperado = pago.estado === 'rechazado';
+    if (!['pendiente', 'rechazado'].includes(pago.estado)) return;
     if (Math.round(pago.monto * 100) !== intent.amount_received) {
       console.error(`[webhook] monto no coincide en pago ${pago._id}`);
+      await bitacora.registrar({
+        entidad: 'pago', entidad_id: pago._id, alumno_id: pago.alumno_id, accion: 'webhook_monto_no_coincide', user: null,
+        descripcion: `Esperado ${Math.round(pago.monto * 100)} centavos, cobrado ${intent.amount_received}`,
+      });
       return;
     }
     pago.estado = 'por_validar'; // paso intermedio para reutilizar `validar`
+    pago.motivo_rechazo = undefined;
     pago.pasarela.estado = intent.status;
     await pago.save();
     await validar(pago._id, null); // validado_por = null → lo validó el sistema
+    if (recuperado) {
+      await bitacora.registrar({ entidad: 'pago', entidad_id: pago._id, alumno_id: pago.alumno_id, accion: 'pago_recuperado', user: null, descripcion: 'Cobro exitoso después de un rechazo' });
+    }
   } else if (evento.type === 'payment_intent.payment_failed') {
+    if (pago.estado !== 'pendiente') return;
     await rechazar(pago._id, intent.last_payment_error?.message || 'Pago rechazado por el banco', null);
   }
 }

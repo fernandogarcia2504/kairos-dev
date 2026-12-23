@@ -1,16 +1,19 @@
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import { formato } from '@kairos/api';
-import { Alerta, Card, aparecer, cn } from '@kairos/ui';
-import { usePaso } from '../contexto';
+import { Alerta, Button, Card, aparecer, cn } from '@kairos/ui';
+import { usePaso, errorAlGuardar } from '../contexto';
 import { TituloPaso } from '../components/Formulario';
 import { TarjetaDocumento } from '../components/TarjetaDocumento';
-import type { EstadoSolicitud as Estado } from '../api';
+import { useAceptarCondiciones, type Solicitud } from '../api';
 import { useMisAvisos } from '@/features/avisos/api';
+import { ESCUELA } from '@/shared/config';
 
 const ETAPAS = ['Solicitud enviada', 'Revisión de documentos', 'Documentos aceptados', 'Inscripción'];
 
-const INFO: Record<Estado, { titulo: string; texto: string; etapa: number; tipo: 'info' | 'exito' | 'advertencia' | 'peligro' }> = {
+type Info = { titulo: string; texto: string; etapa: number; tipo: 'info' | 'exito' | 'advertencia' | 'peligro' };
+
+const INFO: Record<string, Info> = {
   registrada: { titulo: 'Recibimos tu solicitud', texto: 'Control Escolar revisará tus documentos en los próximos días hábiles.', etapa: 1, tipo: 'info' },
   en_revision: { titulo: 'Tu solicitud está en revisión', texto: 'Control Escolar está revisando tus documentos. Te avisaremos por correo cualquier cambio.', etapa: 1, tipo: 'info' },
   con_observaciones: { titulo: 'Hay documentos por corregir', texto: 'Revisa los comentarios de Control Escolar y sube de nuevo los documentos marcados.', etapa: 1, tipo: 'advertencia' },
@@ -19,10 +22,32 @@ const INFO: Record<Estado, { titulo: string; texto: string; etapa: number; tipo:
   rechazada: { titulo: 'Tu solicitud no fue aceptada', texto: 'Comunícate con Control Escolar si tienes dudas.', etapa: 1, tipo: 'peligro' },
 };
 
+const TIPO_POR_COLOR: Record<string, Info['tipo']> = { exito: 'exito', advertencia: 'advertencia', peligro: 'peligro', info: 'info', neutro: 'info' };
+
+/**
+ * Texto del estado. Los estados "en espera" y los configurables por Control Escolar (RF07) usan el nombre y
+ * el mensaje que vienen del servidor; los conocidos conservan su texto. La etapa depende de los documentos.
+ */
+function infoDe(s: Solicitud): Info {
+  const base = INFO[s.solicitud.estado];
+  const e = s.estado_info;
+  if (base && !['en_espera'].includes(s.solicitud.estado)) return { ...base, texto: e?.mensaje && s.solicitud.estado !== 'aceptada' ? e.mensaje : base.texto };
+  const docsAceptados = s.documentos.length > 0 && s.documentos.every((d) => d.estado === 'aceptado');
+  return {
+    titulo: e ? `Tu solicitud: ${e.nombre}` : 'Tu solicitud está en proceso',
+    texto: e?.mensaje || 'Control Escolar está dando seguimiento a tu solicitud.',
+    etapa: docsAceptados ? 2 : 1,
+    tipo: TIPO_POR_COLOR[e?.color ?? 'info'] ?? 'info',
+  };
+}
+
 export default function EstadoSolicitud() {
   const { solicitud: s } = usePaso('revision');
   const avisos = useMisAvisos();
-  const info = INFO[s.solicitud.estado];
+  const aceptarCondiciones = useAceptarCondiciones();
+  const info = infoDe(s);
+  const final = ['aceptada', 'rechazada'].includes(s.solicitud.estado);
+  const faltanCondiciones = !final && s.condiciones && !s.condiciones.aceptadas;
   const rechazados = s.documentos.filter((d) => d.estado === 'rechazado');
   const ordenados = [...rechazados, ...s.documentos.filter((d) => d.estado !== 'rechazado')];
 
@@ -87,7 +112,36 @@ export default function EstadoSolicitud() {
         </div>
       )}
 
-      {s.solicitud.estado === 'rechazada' && s.solicitud.motivo_rechazo && <Alerta tipo="peligro">{s.solicitud.motivo_rechazo}</Alerta>}
+      {s.solicitud.estado === 'rechazada' && s.solicitud.motivo_rechazo && (
+        <Alerta tipo="peligro">
+          <strong>Motivo:</strong> {s.solicitud.motivo_rechazo}
+          {s.solicitud.fecha_rechazo && <> · {formato.fechaLarga(s.solicitud.fecha_rechazo)}</>}
+        </Alerta>
+      )}
+
+      {!final && s.solicitud.motivo_estado && !INFO[s.solicitud.estado] && <Alerta tipo={info.tipo}>{s.solicitud.motivo_estado}</Alerta>}
+
+      {faltanCondiciones && (
+        <Card padding="p-5" className="flex w-full items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <p className="text-subtitulo text-texto">Acepta las condiciones de inscripción</p>
+            <p className="text-cuerpo text-texto-2">
+              Para que Control Escolar pueda aceptarte necesitamos que aceptes las{' '}
+              {ESCUELA.condicionesInscripcion ? (
+                <a href={ESCUELA.condicionesInscripcion} target="_blank" rel="noreferrer" className="text-marca-fuerte underline underline-offset-2">
+                  condiciones de inscripción
+                </a>
+              ) : (
+                'condiciones de inscripción'
+              )}{' '}
+              vigentes.
+            </p>
+          </div>
+          <Button cargando={aceptarCondiciones.isPending} onClick={() => aceptarCondiciones.mutate(undefined, { onError: errorAlGuardar })}>
+            Acepto las condiciones
+          </Button>
+        </Card>
+      )}
 
       <div className="flex w-full items-end justify-between">
         <h2 className="text-titulo-tarjeta text-texto">Tus documentos</h2>

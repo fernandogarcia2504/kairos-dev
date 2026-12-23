@@ -14,6 +14,10 @@ const PRIORIDAD: Record<Aviso['prioridad'], { texto: string; chip: EstadoChip }>
 const ALCANCE: Partial<Record<Aviso['destinatarios']['alcance'], string>> = {
   grupo: 'Para tu grupo',
   curso: 'De tu maestro',
+  periodo: 'Para tu periodo',
+  semestre: 'Para tu semestre',
+  nuevo_ingreso: 'Nuevo ingreso',
+  egresados: 'Egresados',
 };
 
 function Imagen({ refArchivo, alt }: { refArchivo: string; alt: string }) {

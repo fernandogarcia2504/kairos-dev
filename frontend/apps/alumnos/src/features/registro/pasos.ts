@@ -28,8 +28,11 @@ export function pasosCompletos(s?: Solicitud): boolean[] {
   ];
 }
 
-/** La solicitud ya se envió y se puede seguir corrigiendo documentos, pero no datos. */
-export const enviada = (s?: Solicitud) => !!s?.solicitud.fecha_envio;
+/**
+ * La solicitud ya se envió (o ya se resolvió) y se puede seguir corrigiendo documentos, pero no datos.
+ * Una solicitud rechazada o aceptada siempre muestra la pantalla de estado (HU04), aunque nunca se haya enviado.
+ */
+export const enviada = (s?: Solicitud) => !!s?.solicitud.fecha_envio || ['aceptada', 'rechazada'].includes(s?.solicitud.estado ?? '');
 
 export const DOCUMENTO: Record<TipoDocumento, { titulo: string; ayuda: string; accept: string }> = {
   acta: { titulo: 'Acta de nacimiento', ayuda: 'Formato original vigente', accept: '.pdf,.jpg,.jpeg,.png,.heic' },

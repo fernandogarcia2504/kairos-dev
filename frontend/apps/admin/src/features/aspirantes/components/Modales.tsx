@@ -6,7 +6,7 @@ import { Alerta, Button, Casilla, Input, Interruptor, Modal, Radio, Select, Text
 import { useGrupos, usePeriodos } from '@/shared/catalogos';
 import { nombreNivel } from '@/shared/escolar';
 import { useTablero } from '@/features/cursos/api';
-import { DOCUMENTO, MOTIVOS, useAceptarAspirante, useConceptoInscripcion, useCredenciales, useOcupacion, useRechazarSolicitud, useRevisarDocumento, type AspiranteDetalle } from '../api';
+import { DOCUMENTO, MOTIVOS, esEstadoManual, useAceptarAspirante, useCambiarEstadoSolicitud, useConceptoInscripcion, useCredenciales, useEstadosAsignables, useOcupacion, useRechazarSolicitud, useRevisarDocumento, type AspiranteDetalle } from '../api';
 
 const sumar = (d: number) => new Date(Date.now() + d * 864e5);
 const PLAZO = 5;
@@ -96,7 +96,7 @@ export function ModalAceptar({ abierto, onCerrar, aspirante }: { abierto: boolea
   const tablero = useTablero();
   const concepto = useConceptoInscripcion();
   const aceptar = useAceptarAspirante(aspirante._id);
-  const [nivel, setNivel] = useState(aspirante.solicitud.nivel_solicitado ?? 1);
+  const nivel = 1; // RN11: todo estudiante nuevo inicia en 1.er semestre
   const [grupo, setGrupo] = useState('');
   const [inicio, setInicio] = useState('');
   const [vence, setVence] = useState(sumar(10).toISOString().slice(0, 10));
@@ -113,7 +113,9 @@ export function ModalAceptar({ abierto, onCerrar, aspirante }: { abierto: boolea
     setInicio((activo?.fecha_inicio && new Date(activo.fecha_inicio) > new Date() ? new Date(activo.fecha_inicio) : new Date()).toISOString().slice(0, 10));
   }, [abierto, activo]);
 
-  const opciones = useMemo(() => (grupos.data ?? []).filter((g) => g.nivel === nivel), [grupos.data, nivel]);
+  const abiertos = useMemo(() => new Set((periodos.data ?? []).filter((p) => p.estado !== 'cerrado').map((p) => p._id)), [periodos.data]);
+  // RN06: solo grupos de periodos abiertos
+  const opciones = useMemo(() => (grupos.data ?? []).filter((g) => g.nivel === nivel && abiertos.has(typeof g.periodo_id === 'string' ? g.periodo_id : g.periodo_id._id)), [grupos.data, nivel, abiertos]);
   useEffect(() => setGrupo((g) => (opciones.some((o) => o._id === g) ? g : (opciones[0]?._id ?? ''))), [opciones]);
   const titular = (gid: string) => tablero.data?.cursos.find((c) => c.grupo_id._id === gid && c.docente_id)?.docente_id?.nombre_completo;
   const docsOk = aspirante.documentos.filter((d) => d.estado === 'aceptado').length;
@@ -199,18 +201,13 @@ export function ModalAceptar({ abierto, onCerrar, aspirante }: { abierto: boolea
               </label>
               <label className="flex flex-col gap-2">
                 <span className="text-cuerpo-fuerte text-texto">Semestre de ingreso</span>
-                <Select value={nivel} onChange={(e) => setNivel(Number(e.target.value))}>
-                  {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <option key={n} value={n}>
-                      {nombreNivel(n)}
-                    </option>
-                  ))}
-                </Select>
+                <Input value={nombreNivel(nivel)} disabled readOnly />
+                <span className="text-etiqueta text-texto-2">Por ahora no hay ingresos a semestres posteriores.</span>
               </label>
               <label className="flex flex-col gap-2">
                 <span className="text-cuerpo-fuerte text-texto">Grupo</span>
                 <Select value={grupo} onChange={(e) => setGrupo(e.target.value)}>
-                  {!opciones.length && <option value="">No hay grupos de ese semestre</option>}
+                  {!opciones.length && <option value="">No hay grupos de 1.er semestre (créalo en Catálogos)</option>}
                   {opciones.map((g) => (
                     <option key={g._id} value={g._id}>
                       {g.nombre}
@@ -331,7 +328,7 @@ export function ModalRechazarSolicitud({ abierto, onCerrar, aspirante }: { abier
       abierto={abierto}
       onCerrar={onCerrar}
       titulo="Rechazar solicitud"
-      descripcion="El aspirante ya no podrá entrar al portal. Esta acción queda en la bitácora."
+      descripcion="El aspirante podrá entrar a su portal para consultar el resultado y el motivo, pero ya no podrá modificar su solicitud. Esta acción queda en la bitácora."
       ancho={480}
       pie={
         <>
@@ -358,6 +355,67 @@ export function ModalRechazarSolicitud({ abierto, onCerrar, aspirante }: { abier
         <span className="text-cuerpo-fuerte text-texto">Motivo</span>
         <Textarea rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. No cumple con el certificado de secundaria" />
       </label>
+    </Modal>
+  );
+}
+
+/** RF07: poner la solicitud "en espera" o en un estado configurable, o regresarla al estado que dictan los documentos. */
+export function ModalCambiarEstado({ abierto, onCerrar, aspirante }: { abierto: boolean; onCerrar: () => void; aspirante: AspiranteDetalle }) {
+  const asignables = useEstadosAsignables();
+  const cambiar = useCambiarEstadoSolicitud(aspirante._id);
+  const manual = esEstadoManual(aspirante.solicitud.estado);
+  const [estado, setEstado] = useState('');
+  const [motivo, setMotivo] = useState('');
+  useEffect(() => {
+    if (abierto) (setEstado(''), setMotivo(''));
+  }, [abierto]);
+  const opciones = (asignables.data ?? []).filter((e) => e.clave !== aspirante.solicitud.estado);
+  return (
+    <Modal
+      abierto={abierto}
+      onCerrar={onCerrar}
+      titulo="Cambiar estado de la solicitud"
+      descripcion="El aspirante verá el nuevo estado y su mensaje en su portal. El cambio queda en la bitácora."
+      ancho={480}
+      pie={
+        <>
+          <Button variante="secundario" onClick={onCerrar}>
+            Cancelar
+          </Button>
+          <Button
+            cargando={cambiar.isPending}
+            disabled={!estado || motivo.trim().length < 3}
+            onClick={() =>
+              cambiar.mutate(
+                { estado, motivo: motivo.trim() },
+                { onSuccess: () => (avisar.exito('Estado actualizado'), onCerrar()), onError: (e) => avisar.error('No se pudo cambiar el estado', (e as Error).message) }
+              )
+            }
+          >
+            Guardar
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <label className="flex flex-col gap-2">
+          <span className="text-cuerpo-fuerte text-texto">Nuevo estado</span>
+          <Select value={estado} onChange={(e) => setEstado(e.target.value)}>
+            <option value="">Elige un estado</option>
+            {manual && <option value="automatico">Volver al estado según sus documentos</option>}
+            {opciones.map((e) => (
+              <option key={e.clave} value={e.clave}>
+                {e.nombre}
+              </option>
+            ))}
+          </Select>
+          <span className="text-etiqueta text-texto-2">Los estados personalizados se administran en Catálogos → Estados de admisión.</span>
+        </label>
+        <label className="flex flex-col gap-2">
+          <span className="text-cuerpo-fuerte text-texto">Motivo</span>
+          <Textarea rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. Sin lugares en el grupo; se le avisará en cuanto se libere uno" />
+        </label>
+      </div>
     </Modal>
   );
 }

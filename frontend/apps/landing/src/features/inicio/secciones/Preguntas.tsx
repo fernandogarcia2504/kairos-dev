@@ -8,7 +8,7 @@ const PREGUNTAS = [
   ['¿Qué documentos necesito?', 'Acta de nacimiento, CURP, certificado de secundaria, comprobante de domicilio, una fotografía con fondo blanco e identificación de tu tutor. Los subes en PDF o foto desde el portal.'],
   ['¿Cómo me entero de si mis documentos están bien?', 'En el portal ves el estatus de cada documento. Si Control Escolar rechaza alguno, te dice el motivo y lo puedes subir de nuevo. Además te avisamos por correo.'],
   ['¿Cómo pago?', 'Con tarjeta desde el portal (se confirma al momento), por transferencia (subes tu comprobante) o en efectivo en caja. Siempre ves tu estado de cuenta actualizado.'],
-  ['¿Puedo entrar si ya cursé parte de la prepa?', 'Sí. Elige en el pre-registro el cuatrimestre al que quieres entrar y Control Escolar revisará tu historial para la revalidación.'],
+  ['¿Puedo entrar si ya cursé parte de la prepa?', 'Por ahora todos los alumnos inician en 1.er semestre; todavía no hacemos revalidaciones ni ingresos a semestres posteriores.'],
 ];
 
 export function Preguntas() {

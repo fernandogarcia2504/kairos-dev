@@ -2,6 +2,7 @@ const { Alumno } = require('../../models');
 const AppError = require('../../utils/AppError');
 const { paginacion } = require('../../utils/helpers');
 const aspirantes = require('../../services/aspirante.service');
+const estadosAdmision = require('../../services/estadosAdmision.service');
 
 module.exports = {
   // ?estado=lista  (filtra por estado de la solicitud) · ?q=texto
@@ -69,7 +70,17 @@ module.exports = {
     const a = await Alumno.findOne({ _id: req.params.id, estado: { $in: ['aspirante', 'estudiante'] }, 'solicitud.estado': { $exists: true } }).select('+acceso.username').lean();
     if (!a) throw AppError.notFound('Aspirante no encontrado');
     const { acceso, ...resto } = a;
-    res.json({ ...resto, tiene_claves: Boolean(acceso?.username), clave_expira_en: acceso?.clave_expira_en ?? null });
+    res.json({
+      ...resto,
+      tiene_claves: Boolean(acceso?.username),
+      clave_expira_en: acceso?.clave_expira_en ?? null,
+      condiciones_vigentes: aspirantes.condicionesVigentes(a),
+      estado_info: await estadosAdmision.obtener(a.solicitud?.estado),
+    });
+  },
+  // RF07: "en espera", estado configurable o "automatico" (volver al estado que dictan los documentos)
+  async cambiarEstado(req, res) {
+    res.json(await aspirantes.cambiarEstado(req.params.id, req.body, req.user));
   },
 
   async generarCredenciales(req, res) {

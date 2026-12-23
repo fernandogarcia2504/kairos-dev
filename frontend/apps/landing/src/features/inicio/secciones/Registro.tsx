@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { ApiError } from '@kairos/api';
-import { Alerta, Button, Campo, Input, Select, avisar } from '@kairos/ui';
+import { Alerta, Button, Campo, Input, avisar } from '@kairos/ui';
 import { api } from '@/shared/api';
 import { ESCUELA } from '@/shared/config';
 
@@ -22,7 +22,6 @@ const esquema = z.object({
     .transform((t) => t.replace(/[\s()-]/g, ''))
     .refine((t) => /^\+?\d{10,13}$/.test(t), 'Escribe tu WhatsApp a 10 dígitos'),
   email: z.union([z.literal(''), z.string().trim().email('Correo inválido')]),
-  nivel_solicitado: z.coerce.number().int().min(1).max(6),
   acepto: z.literal(true, { errorMap: () => ({ message: 'Necesitamos tu autorización para contactarte' }) }),
 });
 type Entrada = z.input<typeof esquema>;
@@ -31,7 +30,9 @@ type Salida = z.output<typeof esquema>;
 export function Registro() {
   const [folio, setFolio] = useState<string | null>(null);
   const registrar = useMutation({
-    mutationFn: ({ acepto: _a, email, ...d }: Salida) => api.post<{ folio: string }>('/publico/aspirantes', { ...d, ...(email ? { email } : {}) }),
+    // RNF2: la aceptación del aviso de privacidad se manda al servidor, que guarda versión y fecha.
+    mutationFn: ({ acepto, email, ...d }: Salida) =>
+      api.post<{ folio: string }>('/publico/aspirantes', { ...d, acepto_privacidad: acepto, ...(email ? { email } : {}) }),
   });
   const {
     register,
@@ -39,7 +40,7 @@ export function Registro() {
     reset,
     setError,
     formState: { errors },
-  } = useForm<Entrada, unknown, Salida>({ resolver: zodResolver(esquema), defaultValues: { nombre_completo: '', telefono: '', email: '', nivel_solicitado: 1 } });
+  } = useForm<Entrada, unknown, Salida>({ resolver: zodResolver(esquema), defaultValues: { nombre_completo: '', telefono: '', email: '' } });
 
   const enviar = handleSubmit(async (d) => {
     try {
@@ -118,18 +119,7 @@ export function Registro() {
                     {(id) => <Input id={id} type="email" inputMode="email" autoComplete="email" placeholder="tucorreo@ejemplo.com" error={!!errors.email} {...register('email')} />}
                   </Campo>
                 </div>
-                <Campo etiqueta="¿A qué cuatrimestre quieres entrar?" ayuda="Si ya cursaste parte de la prepa en otra escuela, elige el que sigue.">
-                  {(id) => (
-                    <Select id={id} {...register('nivel_solicitado')}>
-                      <option value={1}>1.er cuatrimestre · nuevo ingreso</option>
-                      {[2, 3, 4, 5, 6].map((n) => (
-                        <option key={n} value={n}>
-                          {n}.º cuatrimestre · revalidación
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Campo>
+                <p className="text-pequeno text-texto-2">Todos inician en 1.er semestre (nuevo ingreso).</p>
                 <label className="flex cursor-pointer items-start gap-3">
                   <input type="checkbox" className="mt-0.5 size-[18px] shrink-0 accent-marca-fuerte" {...register('acepto')} />
                   <span className="text-pequeno text-texto-2">

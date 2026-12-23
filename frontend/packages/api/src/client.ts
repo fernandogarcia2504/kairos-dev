@@ -62,7 +62,8 @@ export function crearCliente({ baseUrl = '/api', onNoAutenticado, onCambioPasswo
     const esAuth = ruta.startsWith('/auth/login') || ruta.startsWith('/auth/refresh');
     if (res.status === 401 && !esAuth && !opciones.reintento) {
       if (await refrescar()) return solicitud<T>(metodo, ruta, { ...opciones, reintento: true });
-      onNoAutenticado?.();
+      // /auth/me solo pregunta si hay sesión: sin sesión no es "sesión perdida" (evita el aviso al abrir el login).
+      if (!ruta.startsWith('/auth/me')) onNoAutenticado?.();
     }
     if (res.status === 428) onCambioPasswordRequerido?.();
 

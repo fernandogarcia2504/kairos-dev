@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { formato } from '@kairos/api';
-import { Avatar, Buscador, Button, Card, Chip, EncabezadoPagina, EncabezadoTabla, Escalonado, EstadoError, EstadoVacio, KpiCard, Pagina, Segmentado, Skeleton, cn } from '@kairos/ui';
+import { Avatar, Buscador, Button, Card, Chip, EncabezadoPagina, EncabezadoTabla, Escalonado, EstadoError, EstadoVacio, KpiCard, Pagina, Segmentado, Skeleton, cn, escalonado } from '@kairos/ui';
 import { descargarCsv, nombreNivel } from '@/shared/escolar';
-import { ESTADO_SOLICITUD, useAspirantes, useResumenAspirantes, type AspiranteLista } from './api';
+import { chipEstado, esEstadoManual, useAspirantes, useEstadosAdmision, useResumenAspirantes, type AspiranteLista } from './api';
 
 type Pestana = 'todos' | 'por_revisar' | 'con_observaciones' | 'lista';
 
@@ -20,14 +20,16 @@ function useDebounce<T>(v: T, ms = 300) {
 /** Estado visible: si hay documentos subidos sin revisar, "Por revisar" manda sobre lo demás. */
 function estadoVisible(a: AspiranteLista) {
   const s = a.solicitud.estado;
-  if (s === 'aceptada' || s === 'rechazada' || s === 'lista' || s === 'con_observaciones') return s;
+  if (s === 'aceptada' || s === 'rechazada' || s === 'lista' || s === 'con_observaciones' || esEstadoManual(s)) return s;
   if (a.documentos.some((d) => d.subido && d.estado === 'pendiente')) return 'por_revisar';
   return 'incompleto';
 }
 
 function Fila({ a, i }: { a: AspiranteLista; i: number }) {
   const navegar = useNavigate();
+  const catalogo = useEstadosAdmision();
   const est = estadoVisible(a);
+  const chip = chipEstado(est, catalogo.data);
   const ok = a.documentos.filter((d) => d.estado === 'aceptado').length;
   const total = a.documentos.length || 6;
   const completo = ok === total;
@@ -39,7 +41,7 @@ function Fila({ a, i }: { a: AspiranteLista; i: number }) {
         <div className="min-w-0">
           <p className="truncate text-cuerpo-fuerte text-texto">{a.nombre_completo}</p>
           <p className="text-etiqueta text-texto-2">
-            Pide {nombreNivel(a.solicitud.nivel_solicitado ?? 1)}
+            {nombreNivel(1)} · nuevo ingreso
             {!a.tiene_claves && a.solicitud.estado === 'registrada' && <span className="ml-1.5 font-semibold text-advertencia">· sin claves</span>}
           </p>
         </div>
@@ -55,7 +57,7 @@ function Fila({ a, i }: { a: AspiranteLista; i: number }) {
         </div>
       </div>
       <div className="w-[170px]">
-        <Chip estado={ESTADO_SOLICITUD[est].c}>{ESTADO_SOLICITUD[est].t}</Chip>
+        <Chip estado={chip.c}>{chip.t}</Chip>
       </div>
       <div className="flex w-[100px] justify-end">
         {est === 'lista' ? (
@@ -96,7 +98,7 @@ export default function AspirantesPage() {
               datos &&
               descargarCsv('aspirantes.csv', [
                 ['Nombre', 'Folio', 'Registro', 'Teléfono', 'Correo', 'Documentos aceptados', 'Estado'],
-                ...datos.datos.map((a) => [a.nombre_completo, a.folio, formato.fecha(a.createdAt), a.medios_contacto?.telefono, a.medios_contacto?.email, `${a.documentos.filter((d) => d.estado === 'aceptado').length}/${a.documentos.length}`, ESTADO_SOLICITUD[estadoVisible(a)].t]),
+                ...datos.datos.map((a) => [a.nombre_completo, a.folio, formato.fecha(a.createdAt), a.medios_contacto?.telefono, a.medios_contacto?.email, `${a.documentos.filter((d) => d.estado === 'aceptado').length}/${a.documentos.length}`, chipEstado(estadoVisible(a)).t]),
               ])
             }
           >
@@ -161,7 +163,7 @@ export default function AspirantesPage() {
         ) : !datos?.datos.length ? (
           <EstadoVacio className="py-12" titulo={q || pestana !== 'todos' ? 'Ningún aspirante coincide' : 'Aún no hay solicitudes'} descripcion={q || pestana !== 'todos' ? 'Prueba con otra pestaña o búsqueda.' : 'Llegan desde el pre-registro de la página de inicio.'} />
         ) : (
-          <motion.div animate={{ opacity: lista.isFetching ? 0.6 : 1 }}>
+          <motion.div initial="inicial" animate="visible" variants={escalonado} style={{ opacity: lista.isFetching ? 0.6 : 1, transition: 'opacity 0.2s' }}>
             <AnimatePresence initial={false} mode="popLayout">
               {datos.datos.map((a, i) => (
                 <Fila key={a._id} a={a} i={i} />

@@ -1,5 +1,5 @@
 const { Schema, model, Types } = require('mongoose');
-const { ALCANCES_AVISO } = require('../config/constantes');
+const { ALCANCES_AVISO, SITUACIONES_AVISO } = require('../config/constantes');
 
 const avisoSchema = new Schema(
   {
@@ -9,7 +9,9 @@ const avisoSchema = new Schema(
     imagen_url: String, // imagen grande del aviso (s3:avisos/… o URL)
     destinatarios: {
       alcance: { type: String, enum: ALCANCES_AVISO, required: true },
-      ids: [Types.ObjectId], // grupos o cursos; vacío si el alcance es general
+      ids: [Types.ObjectId], // periodos, grupos o cursos; vacío si el alcance es general
+      niveles: [{ type: Number, min: 1, max: 6 }], // alcance "semestre"
+      situaciones: [{ type: String, enum: SITUACIONES_AVISO }], // alcance "situacion"
     },
     prioridad: { type: String, enum: ['alta', 'media', 'informativo'], default: 'informativo' },
     estado: { type: String, enum: ['borrador', 'programado', 'publicado', 'vencido'], default: 'borrador' },

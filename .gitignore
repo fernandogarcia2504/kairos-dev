@@ -1,1 +1,7 @@
 /backend/node_modules
+backend/.env
+
+# Variables de entorno: nunca se versionan (solo los .example)
+.env
+.env.*
+!.env.example

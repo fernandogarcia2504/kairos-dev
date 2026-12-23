@@ -1,7 +1,9 @@
 // Cómo se conecta "usuario" con "rol" en cada portal.
-// - alumnos.: modelo Alumno; el rol sale de `estado` (aspirante | estudiante).
+// - alumnos.: modelo Alumno; el rol sale de `estado` (aspirante | estudiante | baja_temporal | egresado).
+//   baja_temporal y egresado entran solo a consulta (expediente, calificaciones, pagos, avisos).
 // - admin.:   modelo Personal; el rol sale de `rol` (admin | docente).
 const { Alumno, Personal } = require('../models');
+const { ESTADOS_CON_ACCESO } = require('../config/constantes');
 
 const PORTALES = {
   alumnos: {
@@ -15,7 +17,7 @@ const PORTALES = {
     debeCambiar: (d) => Boolean(d.acceso?.debe_cambiar_password),
     puedeEntrar: (d) =>
       Boolean(d.acceso?.activo) &&
-      ['aspirante', 'estudiante'].includes(d.estado) &&
+      ESTADOS_CON_ACCESO.includes(d.estado) &&
       !(d.estado === 'aspirante' && d.acceso?.clave_expira_en && d.acceso.clave_expira_en < new Date()),
     setPassword: (d, hash) => {
       d.acceso.password_hash = hash;

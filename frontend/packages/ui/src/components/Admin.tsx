@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { cn } from '../lib/cn';
 
@@ -91,46 +92,88 @@ export function Radio({ marcado, onElegir, children }: { marcado: boolean; onEle
 }
 
 /** Menú "⋯" de las filas. */
+/**
+ * Menú "⋯". Se dibuja en un portal sobre toda la página (position: fixed), así no lo tapan las filas
+ * siguientes ni lo recorta una tarjeta con overflow-hidden. Si no cabe abajo, se abre hacia arriba.
+ */
 export function MenuAcciones({ opciones, etiqueta = 'Más acciones' }: { opciones: { texto: string; onClick: () => void; peligro?: boolean }[]; etiqueta?: string }) {
-  const [abierto, setAbierto] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const boton = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const abierto = !!pos;
+
+  const abrir = () => {
+    const r = boton.current?.getBoundingClientRect();
+    if (!r) return;
+    const alto = opciones.length * 38 + 10; // filas de ~38 px + padding
+    const right = window.innerWidth - r.right;
+    setPos(window.innerHeight - r.bottom < alto + 12 ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right });
+  };
+
   useEffect(() => {
     if (!abierto) return;
-    const cerrar = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setAbierto(false);
-    document.addEventListener('mousedown', cerrar);
-    return () => document.removeEventListener('mousedown', cerrar);
+    const fuera = (e: MouseEvent) => !boton.current?.contains(e.target as Node) && !menu.current?.contains(e.target as Node) && setPos(null);
+    const cerrar = () => setPos(null);
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setPos(null);
+    document.addEventListener('mousedown', fuera);
+    document.addEventListener('keydown', tecla);
+    window.addEventListener('scroll', cerrar, true);
+    window.addEventListener('resize', cerrar);
+    return () => {
+      document.removeEventListener('mousedown', fuera);
+      document.removeEventListener('keydown', tecla);
+      window.removeEventListener('scroll', cerrar, true);
+      window.removeEventListener('resize', cerrar);
+    };
   }, [abierto]);
+
   return (
-    <div ref={ref} className="relative">
-      <button type="button" aria-label={etiqueta} aria-expanded={abierto} onClick={() => setAbierto((v) => !v)} className="flex size-8 items-center justify-center rounded-[8px] text-texto-2 transition-colors hover:bg-pagina hover:text-texto">
+    <div className="relative">
+      <button
+        ref={boton}
+        type="button"
+        aria-label={etiqueta}
+        aria-haspopup="menu"
+        aria-expanded={abierto}
+        onClick={(e) => (e.stopPropagation(), abierto ? setPos(null) : abrir())}
+        className="flex size-8 items-center justify-center rounded-[8px] text-texto-2 transition-colors hover:bg-pagina hover:text-texto"
+      >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
           <circle cx="3.5" cy="8" r="1.2" />
           <circle cx="8" cy="8" r="1.2" />
           <circle cx="12.5" cy="8" r="1.2" />
         </svg>
       </button>
-      <AnimatePresence>
-        {abierto && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: -4 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.12 }}
-            className="absolute top-9 right-0 z-30 min-w-44 origin-top-right rounded-control border border-borde bg-superficie p-1 shadow-modal"
-          >
-            {opciones.map((o) => (
-              <button
-                key={o.texto}
-                type="button"
-                onClick={() => (setAbierto(false), o.onClick())}
-                className={cn('block w-full rounded-[7px] px-3 py-2 text-left text-cuerpo transition-colors hover:bg-pagina', o.peligro ? 'text-peligro' : 'text-texto')}
-              >
-                {o.texto}
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {createPortal(
+        <AnimatePresence>
+          {pos && (
+            <motion.div
+              ref={menu}
+              role="menu"
+              initial={{ opacity: 0, scale: 0.95, y: pos.top != null ? -4 : 4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.12 }}
+              style={{ position: 'fixed', top: pos.top, bottom: pos.bottom, right: pos.right }}
+              className={cn('z-[60] min-w-44 rounded-control border border-borde bg-superficie p-1 shadow-modal', pos.top != null ? 'origin-top-right' : 'origin-bottom-right')}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {opciones.map((o) => (
+                <button
+                  key={o.texto}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => (setPos(null), o.onClick())}
+                  className={cn('block w-full rounded-[7px] px-3 py-2 text-left text-cuerpo transition-colors hover:bg-pagina', o.peligro ? 'text-peligro' : 'text-texto')}
+                >
+                  {o.texto}
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </div>
   );
 }

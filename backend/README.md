@@ -132,5 +132,5 @@ Variables: `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` 
 ## Pendientes conocidos
 
 - **Notificaciones:** `services/notificacion.service.js` solo imprime en consola; ahí se conecta correo/WhatsApp.
-- **Pruebas automáticas** de permisos y flujos (jest + supertest + mongodb-memory-server).
+- **Pruebas automáticas**: ya existen (`npm test`, node:test + supertest + mongodb-memory-server). Faltan las de jobs y de permisos sistemáticos.
 - **Matrícula A + 4 dígitos** = máximo 10,000 matrículas; el servicio reintenta si sale repetida.

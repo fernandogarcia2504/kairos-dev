@@ -3,7 +3,7 @@ import type { CursoAlumno } from '@/features/materias/api';
 
 const ORDINALES = ['', '1.er', '2.º', '3.er', '4.º', '5.º', '6.º'];
 export const ordinal = (n?: number) => (n ? ORDINALES[n] ?? `${n}.º` : '');
-export const nombrePeriodo = (nivel?: number) => (nivel ? `${ordinal(nivel)} cuatrimestre` : '');
+export const nombrePeriodo = (nivel?: number) => (nivel ? `${ordinal(nivel)} semestre` : '');
 
 export const NOMBRE_CORTE: Record<Corte, string> = { parcial_1: 'Parcial 1', parcial_2: 'Parcial 2', parcial_3: 'Parcial 3', final: 'Final' };
 export const NOMBRE_DIA: Record<Dia, string> = { lun: 'Lunes', mar: 'Martes', mie: 'Miércoles', jue: 'Jueves', vie: 'Viernes', sab: 'Sábado' };
