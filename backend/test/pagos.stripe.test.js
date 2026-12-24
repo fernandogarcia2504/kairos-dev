@@ -153,8 +153,105 @@ describe('RNF7: webhooks repetidos no duplican efectos', () => {
     assert.equal(await Bitacora.countDocuments({ accion: 'pago_validado' }), 1);
   });
 
+  test('RNF7: el mismo succeeded entregado dos veces al mismo tiempo aplica el pago una sola vez', async () => {
+    const { cargo, agent } = await estudianteConCargo();
+    const { pago } = await checkout(agent, cargo);
+    const ev = exito(pago, 100000);
+    const rs = await Promise.all([webhook(ev), webhook(ev), webhook(ev)]);
+    // Si alguno responde error, Stripe lo reintenta y el reintento ya no tiene efecto
+    for (const r of rs) assert.ok([200, 409].includes(r.status), `status ${r.status}`);
+    await webhook(ev); // reintento
+    assert.equal((await Cargo.findById(cargo._id)).monto_pagado, 1000);
+    assert.equal((await Pago.findById(pago._id)).estado, 'validado');
+    assert.equal(await Bitacora.countDocuments({ accion: 'pago_validado' }), 1);
+  });
+
   test('RNF7: un evento de un PaymentIntent desconocido se ignora sin error', async () => {
     const r = await webhook(evento('payment_intent.succeeded', { id: 'pi_test_desconocido', amount_received: 100, status: 'succeeded' }));
     assert.equal(r.status, 200);
+  });
+});
+
+describe('R4 RF18: nunca dos cobros vivos para el mismo cargo ni pagos de más', () => {
+  test('RF18: el PaymentIntent se crea con llave de idempotencia', async () => {
+    const { cargo, agent } = await estudianteConCargo();
+    const { pago } = await checkout(agent, cargo);
+    assert.equal(stripe.estado.llamadas.at(-1)._opciones.idempotencyKey, `checkout-${pago._id}`);
+  });
+
+  test('R4: un intento que falló (aún cobrable en Stripe) se cancela al abrir otro checkout', async () => {
+    const { cargo, agent } = await estudianteConCargo();
+    const { pago } = await checkout(agent, cargo);
+    await webhook(evento('payment_intent.payment_failed', { id: pago.pasarela.id_transaccion, status: 'requires_payment_method', last_payment_error: { message: 'Fondos insuficientes' } }));
+    assert.equal((await Pago.findById(pago._id)).estado, 'rechazado');
+    const { r } = await checkout(agent, cargo);
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.ok(stripe.estado.canceladas.includes(pago.pasarela.id_transaccion));
+    assert.equal((await Pago.findById(pago._id)).pasarela.estado, 'canceled');
+  });
+
+  test('R4: registrar un pago en caja cancela el intento en línea del mismo cargo', async () => {
+    const { est, cargo, agent } = await estudianteConCargo();
+    const { pago } = await checkout(agent, cargo);
+    const { agent: admin } = await h.personalConSesion(app);
+    const r = await admin.post('/admin/pagos').send({ alumno_id: String(est._id), cargos: [{ cargo_id: String(cargo._id), monto_aplicado: 1000 }], metodo: 'efectivo', monto: 1000 });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.ok(stripe.estado.canceladas.includes(pago.pasarela.id_transaccion));
+    assert.equal((await Pago.findById(pago._id)).estado, 'rechazado');
+  });
+
+  test('R4: si el intento en línea ya se está cobrando, no se registra el pago en caja ni se cancela el cargo', async () => {
+    const { est, cargo, agent } = await estudianteConCargo();
+    await checkout(agent, cargo);
+    const { agent: admin } = await h.personalConSesion(app);
+    stripe.estado.cancelarFalla = true;
+    try {
+      const r = await admin.post('/admin/pagos').send({ alumno_id: String(est._id), cargos: [{ cargo_id: String(cargo._id), monto_aplicado: 1000 }], metodo: 'efectivo', monto: 1000 });
+      assert.equal(r.status, 409);
+      const c = await admin.post(`/admin/cargos/${cargo._id}/cancelar`).send({ motivo: 'Cargo duplicado' });
+      assert.equal(c.status, 409);
+    } finally {
+      stripe.estado.cancelarFalla = false;
+    }
+    assert.equal((await Cargo.findById(cargo._id)).estado, 'pendiente');
+  });
+
+  test('R4: cancelar un cargo cancela su intento en línea', async () => {
+    const { cargo, agent } = await estudianteConCargo();
+    const { pago } = await checkout(agent, cargo);
+    const { agent: admin } = await h.personalConSesion(app);
+    const r = await admin.post(`/admin/cargos/${cargo._id}/cancelar`).send({ motivo: 'Cargo duplicado' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.ok(stripe.estado.canceladas.includes(pago.pasarela.id_transaccion));
+  });
+
+  test('R4: un cobro que llega cuando el cargo ya estaba pagado o cancelado no lo paga de más y queda como excedente', async () => {
+    for (const estadoCargo of ['pagado', 'cancelado']) {
+      await h.limpiar();
+      const { cargo, agent } = await estudianteConCargo();
+      const { pago } = await checkout(agent, cargo);
+      await Cargo.updateOne({ _id: cargo._id }, estadoCargo === 'pagado' ? { estado: 'pagado', monto_pagado: 1000 } : { estado: 'cancelado' });
+      const r = await webhook(exito(pago, 100000));
+      assert.equal(r.status, 200);
+      const c = await Cargo.findById(cargo._id);
+      assert.equal(c.monto_pagado, estadoCargo === 'pagado' ? 1000 : 0, estadoCargo);
+      assert.equal(c.estado, estadoCargo);
+      assert.equal(await Bitacora.countDocuments({ accion: 'pago_excedente' }), 1, estadoCargo);
+    }
+  });
+});
+
+describe('RNF4: Stripe solo en modo prueba', () => {
+  const { execFileSync } = require('node:child_process');
+  const cargarEnv = (extra) =>
+    execFileSync(process.execPath, ['-e', "require('./src/config/env'); console.log('ok')"], { cwd: require('node:path').join(__dirname, '..'), env: { ...process.env, ...extra }, stdio: 'pipe' }).toString();
+
+  test('RNF4: la app no arranca con una clave live fuera de producción', () => {
+    assert.throws(() => cargarEnv({ STRIPE_SECRET_KEY: 'sk_live_ficticia', NODE_ENV: 'development' }), /Clave live de Stripe/);
+    assert.throws(() => cargarEnv({ STRIPE_SECRET_KEY: 'rk_live_ficticia', NODE_ENV: 'production' }), /Clave live de Stripe/);
+  });
+
+  test('RNF4: con claves de prueba arranca normal', () => {
+    assert.match(cargarEnv({ STRIPE_SECRET_KEY: 'sk_test_ficticia' }), /ok/);
   });
 });

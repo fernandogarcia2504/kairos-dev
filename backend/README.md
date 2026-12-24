@@ -132,5 +132,7 @@ Variables: `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` 
 ## Pendientes conocidos
 
 - **Notificaciones:** `services/notificacion.service.js` solo imprime en consola; ahí se conecta correo/WhatsApp.
-- **Pruebas automáticas**: ya existen (`npm test`, node:test + supertest + mongodb-memory-server). Faltan las de jobs y de permisos sistemáticos.
+- **Pruebas automáticas**: `npm test` (node:test + supertest + mongodb-memory-server), incluye jobs y control de acceso de todas las rutas.
+- **Pruebas no funcionales** (aparte, datos ficticios en memoria): `npm run prueba:carga` (metas provisionales de RNF8) y `npm run prueba:respaldo` (mongodump → borrar → mongorestore; requiere `brew install mongodb-database-tools`).
+- **Variables nuevas** (agregarlas a tu `.env` si las necesitas): `LIMITE_GENERAL_POR_MIN` (300 por defecto) y `STRIPE_PERMITIR_LIVE` (solo producción; en beta la app no arranca con claves `sk_live_`).
 - **Matrícula A + 4 dígitos** = máximo 10,000 matrículas; el servicio reintenta si sale repetida.

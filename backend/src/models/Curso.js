@@ -1,13 +1,14 @@
 // Una Materia impartida a un Grupo en un Periodo, con su docente ("Pensamiento matemático III · Grupo 3A").
 const { Schema, model, Types } = require('mongoose');
 const { DIAS } = require('../config/constantes');
+const { urlSegura } = require('./urlSegura');
 
 const materialSchema = new Schema({
   unidad: Number,
   tipo: { type: String, enum: ['video', 'documento', 'presentacion', 'enlace'], required: true },
   titulo: { type: String, required: true },
   descripcion: String,
-  url: { type: String, required: true },
+  url: { type: String, required: true, validate: urlSegura },
   duracion: String,
   tamano: String,
   permitir_descarga: { type: Boolean, default: true },
@@ -30,7 +31,7 @@ const cursoSchema = new Schema(
         hora_fin: String,
       },
     ],
-    aula_virtual_url: String,
+    aula_virtual_url: { type: String, validate: urlSegura },
     cupo_maximo: { type: Number, min: 1 },
     ponderacion: {
       examenes: { type: Number, default: 50, min: 0, max: 100 },

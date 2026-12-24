@@ -51,6 +51,7 @@ const schema = z.object({
 
   BCRYPT_ROUNDS: z.coerce.number().min(10).default(12),
   LOGIN_MAX_INTENTOS: z.coerce.number().default(5),
+  LIMITE_GENERAL_POR_MIN: z.coerce.number().int().positive().default(300), // peticiones por IP por minuto
   LOGIN_VENTANA_MIN: z.coerce.number().default(15),
 
   // Reglas de negocio
@@ -78,14 +79,27 @@ const schema = z.object({
   S3_ENDPOINT: z.string().default(''),
 
   // Pagos en línea (opcional: si está vacío, el checkout responde 503)
-  STRIPE_SECRET_KEY: z.string().default(''),
-  STRIPE_WEBHOOK_SECRET: z.string().default(''),
+  STRIPE_SECRET_KEY: z.string().trim().default(''),
+  STRIPE_WEBHOOK_SECRET: z.string().trim().default(''),
+  // Beta: solo modo prueba. Una clave live solo se acepta en producción y con este interruptor explícito.
+  STRIPE_PERMITIR_LIVE: bool,
 
   // Dashboard: meta de ingresos mensual en MXN (opcional; dibuja la línea punteada de la gráfica)
   META_INGRESOS_MENSUAL: z.coerce.number().nonnegative().optional(),
 });
 
-const parsed = schema.safeParse(process.env);
+const parsed = schema
+  .superRefine((e, ctx) => {
+    const live = /^(sk|rk)_live_/.test(e.STRIPE_SECRET_KEY);
+    if (live && !(e.NODE_ENV === 'production' && e.STRIPE_PERMITIR_LIVE)) {
+      ctx.addIssue({ code: 'custom', path: ['STRIPE_SECRET_KEY'], message: 'Clave live de Stripe: en beta solo se usan claves de prueba (sk_test_…)' });
+    }
+    // R19: en producción las cookies de sesión solo viajan por HTTPS
+    if (e.NODE_ENV === 'production' && !e.COOKIE_SECURE) {
+      ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'En producción COOKIE_SECURE debe ser true (las cookies de sesión solo por HTTPS)' });
+    }
+  })
+  .safeParse(process.env);
 if (!parsed.success) {
   console.error('❌ Variables de entorno inválidas:');
   for (const issue of parsed.error.issues) console.error(`  - ${issue.path.join('.')}: ${issue.message}`);

@@ -26,7 +26,7 @@ const limitePublico = rateLimit({
 // General para toda la API.
 const limiteGeneral = rateLimit({
   windowMs: 60 * 1000,
-  limit: 300,
+  limit: env.LIMITE_GENERAL_POR_MIN,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
 });

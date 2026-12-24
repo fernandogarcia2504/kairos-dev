@@ -30,7 +30,8 @@ function Visor({ entrega, actividad }: { entrega: EntregaDetalle; actividad: Act
   useEffect(() => setI(0), [entrega._id]);
   const archivo = entrega.archivos[i];
   const ext = archivo ? extension(archivo.nombre) : '';
-  const embebible = ['pdf', 'jpg', 'jpeg', 'png'].includes(ext);
+  // Solo se incrusta lo que vive en la plataforma (s3:); una URL externa nunca se muestra dentro del portal (R6)
+  const embebible = !!archivo?.url.startsWith('s3:') && ['pdf', 'jpg', 'jpeg', 'png'].includes(ext);
   const url = useUrlArchivo(archivo && embebible ? archivo.url : undefined);
 
   if (actividad.tipo === 'examen') return <RespuestasExamen entrega={entrega} actividad={actividad} />;

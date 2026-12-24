@@ -99,7 +99,7 @@ describe('RN06: un periodo cerrado es solo histórico', () => {
   test('RN06: el estudiante no puede entregar tareas ni registrar avance en un curso cerrado', async () => {
     const { curso, actividad, est } = await escenarioCerrado();
     const { agent } = await h.alumnoConSesion(app, est);
-    const t = await agent.post(`/alumnos/actividades/${actividad._id}/entregas`).send({ archivos: [{ nombre: 'tarea.pdf', url: 'https://ejemplo.test/t.pdf' }] });
+    const t = await agent.post(`/alumnos/actividades/${actividad._id}/entregas`).send({ archivos: [{ nombre: 'tarea.pdf', url: `s3:entregas/${curso._id}/${actividad._id}/${est._id}/t.pdf` }] });
     assert.equal(t.status, 409);
     const fake = '64b000000000000000000001';
     const m = await agent.post(`/alumnos/cursos/${curso._id}/material/${fake}/visto`).send({ porcentaje_visto: 50 });

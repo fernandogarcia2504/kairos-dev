@@ -41,11 +41,26 @@ async function validarCargos(alumnoId, aplicaciones, monto, session) {
   return cargos;
 }
 
-// Aplica un pago VALIDADO a sus cargos.
+// Aplica un pago VALIDADO a sus cargos. Nunca deja un cargo pagado de más ni aplica a uno cancelado:
+// lo que sobre (p. ej. un cobro en línea que llegó después de un pago manual) queda en bitácora
+// como `pago_excedente` para reembolsarlo o aplicarlo a mano (R4).
 async function aplicarPago(pago, session) {
   for (const a of pago.cargos) {
     const cargo = await Cargo.findById(a.cargo_id).session(session);
-    cargo.monto_pagado = redondear2((cargo.monto_pagado || 0) + a.monto_aplicado);
+    const aplicable = cargo.estado === 'cancelado' ? 0 : Math.min(a.monto_aplicado, saldo(cargo));
+    const excedente = redondear2(a.monto_aplicado - aplicable);
+    if (excedente > 0.001) {
+      await bitacora.registrar(
+        {
+          entidad: 'pago', entidad_id: pago._id, alumno_id: pago.alumno_id, accion: 'pago_excedente', user: null,
+          descripcion: `$${excedente} de más en "${cargo.descripcion}"${cargo.estado === 'cancelado' ? ' (cargo cancelado)' : ''}: reembolsar o aplicar a otro cargo`,
+        },
+        session
+      );
+      console.error(`[pagos] excedente de $${excedente} en el pago ${pago._id}`);
+    }
+    if (cargo.estado === 'cancelado') continue;
+    cargo.monto_pagado = redondear2((cargo.monto_pagado || 0) + aplicable);
     const otrosPorValidar = await Pago.exists({ _id: { $ne: pago._id }, estado: 'por_validar', 'cargos.cargo_id': cargo._id }).session(session);
     cargo.estado = estadoCargo(cargo, Boolean(otrosPorValidar));
     await cargo.save({ session });
@@ -69,6 +84,8 @@ async function folioRecibo(session) {
 // Admin registra una transferencia (queda por validar) o un pago en efectivo (queda validado).
 async function registrarManual(datos, user) {
   if (datos.comprobante_url) asegurarRefEnPrefijo(datos.comprobante_url, `comprobantes/${datos.alumno_id}/`);
+  // Un pago en línea a medias de los mismos cargos se cancela antes: si no, se cobraría dos veces (R4)
+  await cancelarIntentosVivos(datos.cargos.map((c) => c.cargo_id), 'Reemplazado por un pago registrado en caja');
   let pago;
   await mongoose.connection.transaction(async (session) => {
     await validarCargos(datos.alumno_id, datos.cargos, datos.monto, session);
@@ -127,21 +144,33 @@ async function rechazar(pagoId, motivo, user) {
 
 // ---------- EN LÍNEA ----------
 // El alumno elige cargos; el monto lo calcula el SERVIDOR (nunca se confía en el monto que mande el front).
-// Antes de abrir un checkout nuevo se cancelan en Stripe los intentos pendientes de esos cargos
-// (doble clic, otra pestaña, modal cerrado). Así nunca hay dos PaymentIntents cobrables para el mismo cargo.
-// Si Stripe no deja cancelarlo (ya se está procesando o se cobró), no se abre otro.
-async function cancelarIntentosPendientes(alumnoId, cargoIds) {
-  const pendientes = await Pago.find({ alumno_id: alumnoId, metodo: 'en_linea', estado: 'pendiente', 'cargos.cargo_id': { $in: cargoIds } });
-  for (const p of pendientes) {
+// Antes de abrir un checkout, registrar un pago manual o cancelar un cargo, se cancelan en Stripe los
+// intentos que aún se pueden cobrar para esos cargos: los pendientes (doble clic, otra pestaña, modal cerrado)
+// y también los que fallaron, porque un PaymentIntent rechazado por el banco se puede volver a cobrar (R4).
+// Si Stripe no deja cancelarlo (ya se está procesando o se cobró), la operación no sigue.
+const ESTADOS_FINALES_STRIPE = ['canceled', 'succeeded'];
+async function cancelarIntentosVivos(cargoIds, motivo = 'Reemplazado por un nuevo intento de pago') {
+  const vivos = await Pago.find({
+    metodo: 'en_linea',
+    estado: { $in: ['pendiente', 'rechazado'] },
+    'pasarela.estado': { $nin: ESTADOS_FINALES_STRIPE },
+    'cargos.cargo_id': { $in: cargoIds },
+  });
+  for (const p of vivos) {
     if (p.pasarela?.id_transaccion) {
+      if (!stripe) throw new AppError(503, 'Hay un pago en línea abierto y Stripe no está configurado para cancelarlo');
       try {
         await stripe.paymentIntents.cancel(p.pasarela.id_transaccion);
-      } catch {
-        throw AppError.conflict('Ya hay un pago en línea en proceso para este concepto. Espera unos minutos y revisa tu estado de cuenta.');
+      } catch (err) {
+        if (err?.code !== 'payment_intent_unexpected_state' || !/canceled/.test(err?.message || '')) {
+          throw AppError.conflict('Ya hay un pago en línea en proceso para este concepto. Espera unos minutos y revisa el estado de cuenta.');
+        }
       }
     }
-    p.estado = 'rechazado';
-    p.motivo_rechazo = 'Reemplazado por un nuevo intento de pago';
+    if (p.estado === 'pendiente') {
+      p.estado = 'rechazado';
+      p.motivo_rechazo = motivo;
+    }
     p.pasarela.estado = 'canceled';
     await p.save();
   }
@@ -151,7 +180,7 @@ async function crearCheckout(alumnoId, cargoIds) {
   if (!stripe) throw new AppError(503, 'Pagos en línea no configurados');
   const cargos = await Cargo.find({ _id: { $in: cargoIds }, alumno_id: alumnoId, estado: { $in: ['pendiente', 'vencido'] } });
   if (!cargos.length || cargos.length !== new Set(cargoIds.map(String)).size) throw AppError.badRequest('Cargos inválidos o ya pagados');
-  await cancelarIntentosPendientes(alumnoId, cargos.map((c) => c._id));
+  await cancelarIntentosVivos(cargos.map((c) => c._id));
 
   const aplicaciones = cargos.map((c) => ({ cargo_id: c._id, monto_aplicado: saldo(c) }));
   const monto = redondear2(aplicaciones.reduce((s, a) => s + a.monto_aplicado, 0));
@@ -161,11 +190,10 @@ async function crearCheckout(alumnoId, cargoIds) {
   });
   let intent;
   try {
-    intent = await stripe.paymentIntents.create({
-      amount: Math.round(monto * 100),
-      currency: 'mxn',
-      metadata: { pago_id: String(pago._id), alumno_id: String(alumnoId) },
-    });
+    intent = await stripe.paymentIntents.create(
+      { amount: Math.round(monto * 100), currency: 'mxn', metadata: { pago_id: String(pago._id), alumno_id: String(alumnoId) } },
+      { idempotencyKey: `checkout-${pago._id}` } // un reintento de red no crea un segundo PaymentIntent
+    );
   } catch (err) {
     await pago.deleteOne(); // sin PaymentIntent no hay nada que cobrar: no dejar un pago huérfano
     throw err;
@@ -216,4 +244,4 @@ async function procesarWebhook(rawBody, firma) {
   }
 }
 
-module.exports = { saldo, estadoCargo, registrarManual, validar, rechazar, crearCheckout, procesarWebhook };
+module.exports = { saldo, estadoCargo, registrarManual, validar, rechazar, crearCheckout, procesarWebhook, cancelarIntentosVivos };

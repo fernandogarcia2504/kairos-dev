@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { abrirEnlace } from '@kairos/api';
 import { useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import { cn } from '@kairos/ui';
@@ -108,7 +109,7 @@ export function VistaSemana({ lunes, eventos }: { lunes: Date; eventos: Evento[]
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ delay: k * 0.03 }}
                       whileHover={{ scale: 1.02, zIndex: 20 }}
-                      onClick={() => (e.accion ? navegar(e.accion.ruta) : e.enlace && window.open(e.enlace, '_blank'))}
+                      onClick={() => (e.accion ? navegar(e.accion.ruta) : abrirEnlace(e.enlace))}
                       title={`${e.titulo}${e.materia ? ` · ${e.materia}` : ''}`}
                       className={cn('absolute flex flex-col overflow-hidden rounded-[6px] border-l-[3px] px-3 py-1.5 text-left', est.bloque, est.borde)}
                       style={{ top: top + 2, height: alto, left: `calc(${(col / total) * 100}% + 4px)`, width: `calc(${100 / total}% - 8px)` }}

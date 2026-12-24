@@ -122,7 +122,16 @@ export function SeccionVideos({ curso, material, inscripcion, lado }: { curso: P
   );
 }
 
-const esIframe = (url: string) => /youtube\.com|youtu\.be|vimeo\.com|drive\.google\.com/.test(url);
+// Solo se incrustan reproductores de estos dominios (se revisa el dominio real, no el texto de la URL)
+const DOMINIOS_VIDEO = ['youtube.com', 'www.youtube.com', 'youtu.be', 'vimeo.com', 'player.vimeo.com', 'drive.google.com'];
+const esIframe = (url: string) => {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && DOMINIOS_VIDEO.includes(u.hostname);
+  } catch {
+    return false;
+  }
+};
 const aEmbed = (url: string) =>
   url
     .replace(/youtu\.be\/([\w-]+)/, 'youtube.com/embed/$1')

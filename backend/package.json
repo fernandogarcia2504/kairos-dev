@@ -8,7 +8,9 @@
     "dev": "node --watch src/server.js",
     "crear-admin": "node src/scripts/crear-admin.js",
     "job:cargos": "node src/jobs/cargos.job.js",
-    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\""
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "prueba:carga": "NODE_ENV=test node test/no-funcionales/carga.js",
+    "prueba:respaldo": "NODE_ENV=test node test/no-funcionales/respaldo.js"
   },
   "keywords": [],
   "author": "",

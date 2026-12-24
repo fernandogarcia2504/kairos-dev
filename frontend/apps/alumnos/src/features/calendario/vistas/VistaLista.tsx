@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router';
+import { abrirEnlace } from '@kairos/api';
 import { motion } from 'motion/react';
 import { Button, Chip, EstadoVacio, Escalonado, aparecer } from '@kairos/ui';
 import { ESTILO_TIPO, hhmm, mismoDia, type Evento } from '../eventos';
@@ -59,7 +60,7 @@ export function VistaLista({ eventos }: { eventos: Evento[] }) {
                     {e.accion.texto}
                   </Button>
                 ) : e.enlace && e.tipo === 'clase' && mismoDia(e.inicio, new Date()) ? (
-                  <Button variante="secundario" onClick={() => window.open(e.enlace, '_blank', 'noopener')}>
+                  <Button variante="secundario" onClick={() => abrirEnlace(e.enlace)}>
                     Entrar
                   </Button>
                 ) : null}

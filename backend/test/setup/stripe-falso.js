@@ -11,8 +11,8 @@ const estado = { instancia: null, llamadas: [], canceladas: [], cancelarFalla: f
 
 function StripeFalso(key, ...resto) {
   const s = Real(key, ...resto);
-  s.paymentIntents.create = async (params) => {
-    estado.llamadas.push(params);
+  s.paymentIntents.create = async (params, opciones = {}) => {
+    estado.llamadas.push({ ...params, _opciones: opciones });
     const id = `pi_test_${crypto.randomBytes(6).toString('hex')}`;
     return { id, amount: params.amount, status: 'requires_payment_method', client_secret: `${id}_secret_prueba` };
   };

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Aviso, Dia } from '@kairos/api';
-import { formato } from '@kairos/api';
+import { formato, abrirEnlace, esEnlaceSeguro } from '@kairos/api';
 import { Button, Card, FilaLista } from '@kairos/ui';
 import { NOMBRE_DIA } from '@/shared/escolar';
 import { etiquetaSesion, proximaSesion, salonAbierto } from '../util';
@@ -22,7 +22,7 @@ export function SalonEnLinea({ horario, aula }: { horario: { dia: Dia; hora_inic
         <p className="text-pequeno text-sobre-oscuro-tenue">Próxima sesión</p>
         <p className="text-titulo-tarjeta text-sobre-oscuro">{ses ? etiquetaSesion(ses) : 'Sin horario asignado'}</p>
       </div>
-      <Button className="self-start" disabled={!abierto} onClick={() => window.open(aula, '_blank', 'noopener')}>
+      <Button className="self-start" disabled={!abierto || !esEnlaceSeguro(aula)} onClick={() => abrirEnlace(aula)}>
         {abierto ? 'Entrar al salón' : 'Entrar al salón'}
       </Button>
       <p className="text-etiqueta text-sobre-oscuro-tenue">

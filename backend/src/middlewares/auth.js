@@ -33,13 +33,16 @@ const autenticar = (portal) => async (req, res, next) => {
   next();
 };
 
-const autorizar =
-  (...roles) =>
-  (req, res, next) => {
-    if (!req.user) throw AppError.unauthorized();
-    if (!roles.includes(req.user.rol)) throw AppError.forbidden();
-    next();
-  };
+// `roles` queda en la función para que test/acceso.test.js revise todas las rutas (RF22).
+const autorizar = (...roles) =>
+  Object.assign(
+    (req, res, next) => {
+      if (!req.user) throw AppError.unauthorized();
+      if (!roles.includes(req.user.rol)) throw AppError.forbidden();
+      next();
+    },
+    { roles }
+  );
 
 const exigirPasswordActualizada = (req, res, next) => {
   if (req.user?.debe_cambiar_password) {

@@ -41,6 +41,8 @@ async function cancelar(cargoId, motivo, user) {
   const cargo = await Cargo.findById(cargoId);
   if (!cargo) throw AppError.notFound('Cargo no encontrado');
   if (cargo.monto_pagado > 0) throw AppError.conflict('El cargo ya tiene pagos aplicados');
+  // Un pago en línea a medias de este cargo se cancela en Stripe; si ya se está cobrando, no se cancela el cargo (R4)
+  await require('./pago.service').cancelarIntentosVivos([cargo._id], 'El cargo fue cancelado');
   cargo.estado = 'cancelado';
   await cargo.save();
   await bitacora.registrar({ entidad: 'cargo', entidad_id: cargo._id, alumno_id: cargo.alumno_id, accion: 'cargo_cancelado', user, motivo });

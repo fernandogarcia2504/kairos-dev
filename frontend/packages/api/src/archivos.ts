@@ -36,13 +36,32 @@ export async function subirArchivo(
   return permiso.ref;
 }
 
+/** ¿Es un enlace http(s)? Cualquier otro esquema (`javascript:`, `data:`…) se ejecutaría en el portal (R16). */
+export function esEnlaceSeguro(url?: string | null): url is string {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/** Abre un enlace externo en otra pestaña, sin darle acceso a esta. Devuelve false si el enlace no es seguro. */
+export function abrirEnlace(url?: string | null): boolean {
+  if (!esEnlaceSeguro(url)) return false;
+  window.open(url, '_blank', 'noopener,noreferrer');
+  return true;
+}
+
 /** Abre un archivo (ref "s3:…" o URL externa) en una pestaña nueva con una URL temporal. */
 export async function abrirArchivo(api: Cliente, ref: string, { descargar = false, nombre }: { descargar?: boolean; nombre?: string } = {}) {
   if (!ref.startsWith('s3:')) {
-    window.open(ref, '_blank', 'noopener');
+    if (!abrirEnlace(ref)) throw new ApiError(400, 'Enlace no válido');
     return;
   }
   const ventana = window.open('', '_blank'); // se abre ya para que el navegador no la bloquee
+  if (ventana) ventana.opener = null; // la pestaña nueva no puede controlar el portal
   try {
     const { url } = await api.get<{ url: string }>('/archivos/url', { ref, descargar: descargar ? 'true' : undefined, nombre });
     if (ventana) ventana.location.href = url;

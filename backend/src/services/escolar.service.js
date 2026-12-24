@@ -42,6 +42,7 @@ async function moverEstudiantes({ alumno_ids, curso_origen_id, destino_id, alcan
         if (!insc) continue;
         if (conservar_calificaciones) {
           insc.curso_id = destino._id; // se lleva calificaciones, asistencias y avance
+          insc.periodo_id = destino.periodo_id; // RN03: la inscripción pertenece al periodo de su curso
           await insc.save({ session });
         } else {
           insc.estado = 'baja';

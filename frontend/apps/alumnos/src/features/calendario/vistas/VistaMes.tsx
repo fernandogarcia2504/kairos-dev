@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router';
+import { abrirEnlace } from '@kairos/api';
 import { motion } from 'motion/react';
 import { Chip, cn } from '@kairos/ui';
 import { ESTILO_TIPO, mismoDia, lunesDe, type Evento } from '../eventos';
@@ -55,7 +56,7 @@ export function VistaMes({ mes, eventos }: { mes: Date; eventos: Evento[] }) {
                   </div>
                 )}
                 {delDia.slice(0, 2).map((e) => (
-                  <button key={e.id} type="button" title={`${e.titulo}${e.materia ? ` · ${e.materia}` : ''}`} onClick={() => (e.accion ? navegar(e.accion.ruta) : e.enlace && window.open(e.enlace, '_blank'))} className="max-w-full text-left transition-transform hover:scale-[1.03]">
+                  <button key={e.id} type="button" title={`${e.titulo}${e.materia ? ` · ${e.materia}` : ''}`} onClick={() => (e.accion ? navegar(e.accion.ruta) : abrirEnlace(e.enlace))} className="max-w-full text-left transition-transform hover:scale-[1.03]">
                     <Chip estado={ESTILO_TIPO[e.tipo].chip} className="max-w-full truncate">
                       {e.tipo === 'clase' ? e.materia : e.tipo === 'examen' ? `Examen ${e.materia?.split(' ')[0] ?? ''}` : e.titulo}
                     </Chip>

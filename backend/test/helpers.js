@@ -17,6 +17,9 @@ async function conectar(nombre = 'kairos_test') {
   await Promise.all(Object.values(models).filter((m) => m?.init).map((m) => m.init()));
 }
 
+// URI de la BD en memoria (para correr jobs como proceso aparte, igual que cron).
+const uri = (nombre = 'kairos_test') => replSet.getUri(nombre);
+
 async function desconectar() {
   await mongoose.disconnect();
   await replSet?.stop();
@@ -133,6 +136,7 @@ async function crearCargo(alumnoId, datos = {}) {
 }
 
 module.exports = {
+  uri,
   conectar,
   desconectar,
   limpiar,

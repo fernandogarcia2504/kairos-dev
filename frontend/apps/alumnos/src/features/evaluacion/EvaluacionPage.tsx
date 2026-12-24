@@ -58,7 +58,7 @@ export default function EvaluacionPage() {
   const [direccion, setDireccion] = useState(1);
   const [confirmar, setConfirmar] = useState(false);
   const [restante, setRestante] = useState<number | null>(null);
-  const [enviado, setEnviado] = useState<{ estado: string } | null>(null);
+  const [enviado, setEnviado] = useState<{ estado: string; a_tiempo: boolean } | null>(null);
   const enviando = useRef(false);
 
   // Inicia (o retoma) el intento una sola vez (StrictMode monta dos veces en desarrollo)
@@ -98,7 +98,8 @@ export default function EvaluacionPage() {
         qc.invalidateQueries({ queryKey: ['curso', intento.curso_id] });
         qc.invalidateQueries({ queryKey: ['mis-actividades'] });
         setEnviado(r);
-        if (automatico) avisar.info('Se acabó el tiempo', 'Tu examen se envió automáticamente.');
+        if (!r.a_tiempo) avisar.error('Examen fuera de tiempo', 'Se recibió después del límite y se calificó con 0. Si hubo un problema, habla con tu docente.');
+        else if (automatico) avisar.info('Se acabó el tiempo', 'Tu examen se envió automáticamente.');
       } catch (e) {
         enviando.current = false;
         avisar.error('No se pudo enviar el examen', (e as Error).message);

@@ -22,4 +22,6 @@ export const ESCUELA = {
 };
 
 /** Llave pública de Stripe (pk_test_… / pk_live_…). Sin ella el pago en línea se muestra deshabilitado. */
-export const STRIPE_PK = (env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined) ?? '';
+const pk = ((env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined) ?? '').trim();
+// Beta: solo modo prueba. Fuera de un build de producción se ignora una llave live.
+export const STRIPE_PK = pk.startsWith('pk_live_') && !env.PROD ? '' : pk;

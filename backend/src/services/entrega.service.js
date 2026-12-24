@@ -6,6 +6,7 @@ const { Actividad, Examen, Entrega, Curso } = require('../models');
 const { asegurarInscrito, asegurarDocenteDelCurso, asegurarCursoAbierto } = require('./permisos');
 const calificacion = require('./calificacion.service');
 const { asegurarRefEnPrefijo } = require('./archivo.service');
+const bitacora = require('./bitacora.service');
 
 async function actividadPublicada(actividadId) {
   const act = await Actividad.findById(actividadId);
@@ -116,6 +117,23 @@ async function enviarExamen(alumnoId, entregaId, respuestas) {
   });
   entrega.fecha_entrega = ahora;
   entrega.a_tiempo = ahora <= limiteTiempo && ahora <= limiteFecha;
+  if (!entrega.a_tiempo) {
+    // R17: fuera de tiempo (duración + gracia, o la fecha límite) se califica con 0. Las respuestas se guardan
+    // para que el docente las revise y, si lo justifica, las recalifique desde "Calificar".
+    for (const r of entrega.respuestas) Object.assign(r, { puntos_obtenidos: 0, calificada_auto: true });
+    entrega.puntos = 0;
+    entrega.estado = 'calificada';
+    entrega.fecha_calificacion = ahora;
+    await entrega.save();
+    const minutos = Math.round((ahora - entrega.fecha_inicio) / 60000);
+    await bitacora.registrar({
+      entidad: 'entrega', entidad_id: entrega._id, alumno_id: alumnoId, accion: 'examen_fuera_de_tiempo',
+      descripcion: `Enviado ${minutos} min después de iniciar (duración ${examen.config_examen.duracion_min} min + ${env.EXAMEN_GRACIA_MIN} de gracia): calificado con 0`,
+      user: { tipo: 'alumno', _id: alumnoId, rol: 'estudiante' },
+    });
+    await calificacion.recalcularInscripcion(alumnoId, entrega.curso_id);
+    return { estado: entrega.estado, a_tiempo: false };
+  }
   if (pendientes === 0) {
     entrega.puntos = entrega.respuestas.reduce((s, r) => s + (r.puntos_obtenidos || 0), 0);
     entrega.estado = 'calificada';

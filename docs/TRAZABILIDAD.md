@@ -3,7 +3,7 @@
 Última revisión: 2026-12-21 (después de los cambios del bloque de diferencias SPEC↔código).
 
 Rutas relativas a la raíz del repo. `b/` = `backend/src/`, `t/` = `backend/test/`, `fa/` = `frontend/apps/`.
-**Pruebas:** `cd backend && npm test` (node:test + supertest + mongodb-memory-server). 97 pruebas, todas pasan. La columna dice el archivo de `t/` que cita el ID.
+**Pruebas:** `cd backend && npm test` (node:test + supertest + mongodb-memory-server). 156 pruebas, todas pasan. Además hay pruebas no funcionales aparte: `npm run prueba:carga` y `npm run prueba:respaldo`. La columna dice el archivo de `t/` que cita el ID.
 También hay una colección manual en `backend/postman/`.
 
 Estados: **Implementado** · **Parcial** · **No implementado** · **Pendiente** (aprobado para otra etapa) · **Eliminado**. `[P]` = elemento [PROPUESTO] del SPEC.
@@ -71,7 +71,7 @@ Estados: **Implementado** · **Parcial** · **No implementado** · **Pendiente**
 | RF19 | b/services/movimiento.service.js; fa/admin/src/features/estudiantes/components/ModalMovimiento.tsx | movimientos.test.js | Implementado | |
 | RF20 | b/services/movimiento.service.js (`verificarEgreso`, parcial) | movimientos.test.js | Pendiente | |
 | RF21 | — | No | Pendiente | |
-| RF22 [P] | b/middlewares/auth.js; b/services/permisos.js; b/services/portales.js; b/services/token.service.js | sesion.test.js, password.test.js, periodos.test.js, reinscripcion.test.js, pagos.stripe.test.js | Implementado | Faltan pruebas sistemáticas (bloque 3) |
+| RF22 [P] | b/middlewares/auth.js (`autorizar` marca sus roles); b/services/permisos.js; b/services/portales.js; b/services/token.service.js | acceso.test.js (todas las rutas × todos los roles), sesion.test.js, password.test.js, periodos.test.js, reinscripcion.test.js, pagos.stripe.test.js | Implementado | acceso.test.js falla si se agrega una ruta sin `autorizar(...)` |
 | RF23 [P] | b/models/Bitacora.js; b/services/bitacora.service.js | No | Parcial | |
 | RF24 | b/controllers/admin/catalogos.controller.js; b/services/periodo.service.js; fa/admin/src/features/catalogos/ (Periodos.tsx) | periodos.test.js, periodo-cerrado.test.js | Implementado | Nuevo |
 | RF25 | b/controllers/admin/curso.controller.js, docente.controller.js | periodos.test.js (tablero), periodo-cerrado.test.js | Implementado | Nuevo |
@@ -79,7 +79,7 @@ Estados: **Implementado** · **Parcial** · **No implementado** · **Pendiente**
 | RF27 | b/controllers/admin/curso.controller.js (`pasarLista`) | periodo-cerrado.test.js | Implementado | Nuevo |
 | RF28 | b/services/calificacion.service.js | periodo-cerrado.test.js | Implementado | Nuevo |
 | RF29 | fa/admin/src/features/estudiantes/kardex.ts | No | Implementado | Nuevo |
-| RF30 | b/jobs/cargos.job.js; b/services/cargo.service.js | No | Implementado | Nuevo; pruebas en bloque 2 |
+| RF30 | b/jobs/cargos.job.js; b/services/cargo.service.js | jobs.test.js | Implementado | Incluye el job como proceso, como lo corre cron |
 | RF31 | b/services/escolar.service.js (`moverEstudiantes`) | No | Implementado | Nuevo |
 | RF32 | b/services/dashboard.service.js; fa/admin/src/features/dashboard/, maestro/DashboardMaestro.tsx | dashboard.test.js | Implementado | Agrupa ingresos por mes en hora del servidor, sin zona horaria configurable |
 
@@ -87,14 +87,14 @@ Estados: **Implementado** · **Parcial** · **No implementado** · **Pendiente**
 
 | ID | Implementado en | Pruebas | Estado | Nota |
 |---|---|---|---|---|
-| RNF1 | — | No | No implementado | Infraestructura [POR CONFIRMAR] |
+| RNF1 | test/no-funcionales/respaldo.js (procedimiento mongodump/mongorestore verificado) | `npm run prueba:respaldo` | Parcial | Falta agendarlo en el servidor real y respaldar S3; frecuencia y conservación [POR CONFIRMAR] |
 | RNF2 | b/services/aspirante.service.js (`registrarDesdeLanding`); b/validators/index.js (`acepto_privacidad`); fa/landing/.../Registro.tsx | admision.test.js | Implementado | Guarda versión (`AVISO_PRIVACIDAD_VERSION`), fecha e IP |
 | RNF3 [P] | b/services/archivo.service.js | No | Parcial | |
-| RNF4 [P] | b/services/pago.service.js | pagos.stripe.test.js | Implementado | |
+| RNF4 [P] | b/services/pago.service.js; b/config/env.js (rechaza claves live en beta); fa/alumnos/src/shared/config.ts | pagos.stripe.test.js | Implementado | |
 | RNF5 [P] | b/services/auth.service.js; b/middlewares/rateLimit.js | No | Implementado | |
 | RNF6 [P] | — | No | Pendiente | 2FA en etapa posterior |
-| RNF7 [P] | b/jobs/cargos.job.js; b/services/pago.service.js (`procesarWebhook`) | pagos.stripe.test.js (eventos duplicados) | Parcial | Fallas del job solo en consola |
-| RNF8 [P] | — | No | No implementado | |
+| RNF7 [P] | b/jobs/cargos.job.js; b/services/pago.service.js (`procesarWebhook`) | jobs.test.js, pagos.stripe.test.js (eventos duplicados y simultáneos) | Parcial | Las fallas del job solo van a la salida de error (log de cron) |
+| RNF8 [P] | test/no-funcionales/carga.js | `npm run prueba:carga` | Parcial | Metas provisionales (p95 < 500 ms con 50 estudiantes y 5 del personal); las reales [POR CONFIRMAR] |
 
 ## Reglas de negocio
 
@@ -102,12 +102,12 @@ Estados: **Implementado** · **Parcial** · **No implementado** · **Pendiente**
 |---|---|---|---|---|
 | RN01 | b/services/aspirante.service.js (`aceptar`) | admision.test.js | Implementado | |
 | RN02 | b/models/Alumno.js (`matricula` unique sparse) | admision.test.js | Implementado | |
-| RN03 | b/models/Inscripcion.js | No | Implementado | |
+| RN03 | b/models/Inscripcion.js; b/services/escolar.service.js (`moverEstudiantes` actualiza el periodo) | reglas.test.js | Implementado | Bug corregido 2026-12-23: mover a un curso de otro periodo dejaba el periodo del origen |
 | RN04 | b/services/reinscripcion.service.js (`verificar`); b/config/env.js (`REINSCRIPCION_MAX_REPROBADAS`) | reinscripcion.test.js | Implementado | Valores [POR CONFIRMAR] |
-| RN05 | b/services/aspirante.service.js; b/models/Bitacora.js | No | Parcial | Se aceptó como está |
+| RN05 | b/services/aspirante.service.js; b/models/Bitacora.js; b/validators/index.js (motivos con `trim`) | reglas.test.js | Implementado | El motivo queda en el documento y en la bitácora (también tras volver a subirlo). Bug corregido 2026-12-23: un motivo de solo espacios se aceptaba |
 | RN06 | b/services/permisos.js (`asegurarPeriodoAbierto`, `asegurarCursoAbierto`) aplicado en cursos, actividades, entregas, inscripciones, catálogos y movimientos | periodo-cerrado.test.js, movimientos.test.js, admision.test.js | Implementado | Solo histórico, incluso para admin |
 | RN07 [P] | b/services/pago.service.js | pagos.stripe.test.js | Implementado | |
 | RN08 | — | — | Eliminado | |
 | RN09 [P] | — | No | No implementado | |
-| RN10 [P] | b/controllers/alumnos/estudiante.controller.js; b/services/archivo.service.js | reinscripcion.test.js, pagos.stripe.test.js | Implementado | |
+| RN10 [P] | b/controllers/alumnos/estudiante.controller.js; b/services/archivo.service.js | acceso.test.js, reinscripcion.test.js, pagos.stripe.test.js | Implementado | |
 | RN11 | b/config/constantes.js (`NIVEL_INGRESO`); b/services/aspirante.service.js (`registrarDesdeLanding`, `aceptar`); b/services/movimiento.service.js (`asignarGrupo`); fa/landing/.../Registro.tsx; fa/admin/.../aspirantes/components/Modales.tsx | grupo.test.js | Implementado | Sin ingresos tardíos por ahora |

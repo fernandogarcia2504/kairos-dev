@@ -1,9 +1,18 @@
 // Punto único para avisar por correo / WhatsApp.
 // Por ahora solo registra en consola; aquí conectas tu proveedor (SMTP, API de WhatsApp, etc.).
 // Se llama DESPUÉS de guardar en BD: si falla el envío no se deshace la operación.
+// R2: el log nunca lleva el cuerpo (contraseñas temporales, motivos, datos personales) y el destinatario va enmascarado.
+// El personal recibe las contraseñas temporales en la respuesta de la API, no en la consola.
+const enmascarar = (para) => {
+  const v = String(para ?? '');
+  if (v.includes('@')) return `${v[0] ?? ''}***@${v.split('@')[1]}`;
+  return v.length > 4 ? `***${v.slice(-4)}` : v || '—';
+};
+
 async function enviar({ canal = ['correo'], para, asunto, mensaje }) {
   try {
-    console.log(`[notificacion] ${canal.join('+')} → ${para}: ${asunto}\n${mensaje}`);
+    void mensaje; // aquí se pasa al proveedor real; nunca a los logs
+    console.log(`[notificacion] ${canal.join('+')} → ${enmascarar(para)}: ${asunto}`);
   } catch (err) {
     console.error('[notificacion] fallo al enviar', err);
   }

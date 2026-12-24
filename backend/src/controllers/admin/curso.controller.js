@@ -58,20 +58,27 @@ module.exports = {
       ])
       .lean();
     const ids = cursos.map((c) => c._id);
-    const [conteo, resumen, alumnos, porCalificar] = await Promise.all([
-      Inscripcion.aggregate([{ $match: { curso_id: { $in: ids }, estado: { $ne: 'baja' } } }, { $group: { _id: '$curso_id', n: { $sum: 1 } } }]),
+    // Una sola pasada por las inscripciones del periodo: conteo y promedios por curso, y alumnos únicos.
+    const [[{ porCurso: resumen = [], alumnos: [unicos] = [] } = {}], porCalificar] = await Promise.all([
       Inscripcion.aggregate([
         { $match: { curso_id: { $in: ids }, estado: { $ne: 'baja' } } },
         {
-          $group: {
-            _id: '$curso_id',
-            promedio: { $avg: '$resumen.promedio_actual' },
-            asistencia: { $avg: '$resumen.porcentaje_asistencia' },
-            en_riesgo: { $sum: { $cond: [{ $eq: ['$resumen.riesgo', 'en_riesgo'] }, 1, 0] } },
+          $facet: {
+            porCurso: [
+              {
+                $group: {
+                  _id: '$curso_id',
+                  n: { $sum: 1 },
+                  promedio: { $avg: '$resumen.promedio_actual' },
+                  asistencia: { $avg: '$resumen.porcentaje_asistencia' },
+                  en_riesgo: { $sum: { $cond: [{ $eq: ['$resumen.riesgo', 'en_riesgo'] }, 1, 0] } },
+                },
+              },
+            ],
+            alumnos: [{ $group: { _id: '$alumno_id' } }, { $count: 'n' }],
           },
         },
       ]),
-      Inscripcion.distinct('alumno_id', { curso_id: { $in: ids }, estado: { $ne: 'baja' } }),
       Entrega.aggregate([{ $match: { curso_id: { $in: ids }, estado: 'entregada' } }, { $group: { _id: '$curso_id', n: { $sum: 1 } } }]),
     ]);
     const pc = Object.fromEntries(porCalificar.map((x) => [String(x._id), x.n]));
@@ -85,16 +92,15 @@ module.exports = {
       const fin = +new Date(periodo.fecha_fin);
       return Math.max(0, Math.min(100, Math.round(((ahora - ini) / (fin - ini)) * 100)));
     };
-    const n = Object.fromEntries(conteo.map((x) => [String(x._id), x.n]));
     const r = Object.fromEntries(resumen.map((x) => [String(x._id), x]));
     res.json({
       periodo,
-      alumnos_inscritos: alumnos.length,
+      alumnos_inscritos: unicos?.n ?? 0,
       cursos: cursos.map((c) => {
         const x = r[String(c._id)];
         return {
           ...c,
-          inscritos: n[String(c._id)] ?? 0,
+          inscritos: x?.n ?? 0,
           promedio: x?.promedio != null ? Math.round(x.promedio * 10) / 10 : null,
           asistencia: x?.asistencia != null ? Math.round(x.asistencia) : null,
           en_riesgo: x?.en_riesgo ?? 0,

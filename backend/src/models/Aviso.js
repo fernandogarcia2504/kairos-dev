@@ -1,12 +1,13 @@
 const { Schema, model, Types } = require('mongoose');
 const { ALCANCES_AVISO, SITUACIONES_AVISO } = require('../config/constantes');
+const { urlSegura } = require('./urlSegura');
 
 const avisoSchema = new Schema(
   {
     titulo: { type: String, required: true, trim: true },
     mensaje: { type: String, required: true },
-    adjuntos: [{ _id: false, nombre: String, url: String }],
-    imagen_url: String, // imagen grande del aviso (s3:avisos/… o URL)
+    adjuntos: [{ _id: false, nombre: String, url: { type: String, validate: urlSegura } }],
+    imagen_url: { type: String, validate: urlSegura }, // imagen grande del aviso (s3:avisos/… o URL)
     destinatarios: {
       alcance: { type: String, enum: ALCANCES_AVISO, required: true },
       ids: [Types.ObjectId], // periodos, grupos o cursos; vacío si el alcance es general

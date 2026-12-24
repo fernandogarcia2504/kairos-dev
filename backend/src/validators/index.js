@@ -13,6 +13,12 @@ const refArchivo = z
   .max(1024)
   .refine((v) => /^s3:[\w\-./]+$/.test(v) || /^https?:\/\/\S+$/.test(v), 'Debe ser un archivo subido (s3:…) o una URL');
 
+// Archivo que sube un usuario (documentos, entregas, comprobantes, correcciones): solo S3, nunca una URL externa (R6)
+const refS3 = z
+  .string()
+  .max(1024)
+  .refine((v) => /^s3:[\w\-./]+$/.test(v), 'Debe ser un archivo subido a la plataforma');
+
 const auth = {
   login: z.object({ usuario: z.string().trim().min(1).max(120), password: z.string().min(1).max(200) }),
   cambiarPassword: z.object({
@@ -65,17 +71,17 @@ const aspirante = {
   }),
   documentoParams: z.object({ tipo: z.enum(C.TIPOS_DOCUMENTO) }),
   adminDocumentoParams: z.object({ id: objectId, tipo: z.enum(C.TIPOS_DOCUMENTO) }),
-  subirDocumento: z.object({ url: refArchivo }),
+  subirDocumento: z.object({ url: refS3 }),
   revisarDocumento: z
     .object({
       estado: z.enum(['aceptado', 'rechazado']),
-      motivo_rechazo: z.string().max(200).optional(),
+      motivo_rechazo: z.string().trim().max(200).optional(), // RN05: solo espacios = sin motivo
       mensaje_para_aspirante: z.string().max(500).optional(),
       dias_correccion: z.coerce.number().int().min(0).max(30).optional(), // 0 = no se permite volver a subirlo
     })
     .refine((d) => d.estado === 'aceptado' || d.motivo_rechazo, { message: 'Indica el motivo del rechazo', path: ['motivo_rechazo'] }),
   aceptar: z.object({ grupo_id: objectId, fecha_inicio: fecha.optional(), fecha_vencimiento_inscripcion: fecha.optional() }),
-  rechazar: z.object({ motivo: z.string().min(3).max(300) }),
+  rechazar: z.object({ motivo: z.string().trim().min(3).max(300) }),
 };
 
 const colorEstado = z.enum(['neutro', 'info', 'advertencia', 'exito', 'peligro']);
@@ -138,17 +144,17 @@ const pago = {
     metodo: z.enum(['transferencia', 'efectivo']),
     monto: montoPositivo,
     referencia: z.string().max(100).optional(),
-    comprobante_url: refArchivo.optional(),
+    comprobante_url: refS3.optional(),
     fecha_pago: fecha.optional(),
   }),
-  rechazar: z.object({ motivo: z.string().min(3).max(300) }),
+  rechazar: z.object({ motivo: z.string().trim().min(3).max(300) }),
   checkout: z.object({ cargo_ids: z.array(objectId).min(1).max(20) }),
-  cancelarCargo: z.object({ motivo: z.string().min(3).max(300) }),
+  cancelarCargo: z.object({ motivo: z.string().trim().min(3).max(300) }),
 };
 
 const entrega = {
   tarea: z.object({
-    archivos: z.array(z.object({ nombre: z.string().max(200), url: refArchivo, tamano: z.number().optional() })).min(1).max(10),
+    archivos: z.array(z.object({ nombre: z.string().max(200), url: refS3, tamano: z.number().optional() })).min(1).max(10),
   }),
   examen: z.object({
     respuestas: z.array(z.object({ pregunta_id: objectId, respuesta: z.string().max(10000).nullable() })).max(200),
@@ -158,7 +164,7 @@ const entrega = {
     respuestas: z.array(z.object({ pregunta_id: objectId, puntos_obtenidos: z.coerce.number().min(0) })).optional(),
     rubrica: z.array(z.object({ criterio: z.string(), puntos: z.number().min(0), maximo: z.number().min(0) })).optional(),
     comentarios: z.string().max(2000).optional(),
-    archivo_corregido_url: refArchivo.optional(),
+    archivo_corregido_url: refS3.optional(),
   }),
 };
 
@@ -177,7 +183,7 @@ const escolar = {
       curso_origen_id: objectId.optional(),
       destino_id: objectId,
       conservar_calificaciones: z.boolean().default(true),
-      motivo: z.string().min(3).max(300),
+      motivo: z.string().trim().min(3).max(300),
     })
     .refine((d) => d.alcance === 'grupo' || d.curso_origen_id, { message: 'curso_origen_id es obligatorio', path: ['curso_origen_id'] }),
   material: z.object({
@@ -210,4 +216,4 @@ const archivo = {
   url: z.object({ ref: refArchivo, descargar: z.enum(['true', 'false']).optional(), nombre: z.string().max(200).optional() }),
 };
 
-module.exports = { objectId, idParam, refArchivo, archivo, auth, aspirante, estadoAdmision, movimiento, reinscripcion, personal, pago, entrega, escolar };
+module.exports = { objectId, idParam, refArchivo, refS3, archivo, auth, aspirante, estadoAdmision, movimiento, reinscripcion, personal, pago, entrega, escolar };

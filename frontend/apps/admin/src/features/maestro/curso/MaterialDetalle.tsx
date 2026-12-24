@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import { motion } from 'motion/react';
-import { formato } from '@kairos/api';
+import { formato, abrirEnlace, esEnlaceSeguro } from '@kairos/api';
 import { Alerta, Avatar, Button, Card, Chip, EncabezadoPagina, EstadoError, Pagina, ProgressBar, Segmentado, Skeleton, avisar, cn } from '@kairos/ui';
 import { abrir, useUrlArchivo } from '@/shared/archivos';
 import { Migas } from '@/shared/Migas';
@@ -14,14 +14,15 @@ type Filtro = 'todos' | 'completo' | 'medias' | 'sin_ver';
 
 function Vista({ tipo, url, titulo, descarga }: { tipo: string; url: string; titulo: string; descarga: boolean }) {
   const ext = url.split('.').pop()?.toLowerCase() ?? '';
-  const embebible = tipo === 'video' || ext === 'pdf' || ['png', 'jpg', 'jpeg'].includes(ext);
+  // Solo se incrusta lo que vive en la plataforma (s3:) (R6)
+  const embebible = url.startsWith('s3:') && (tipo === 'video' || ext === 'pdf' || ['png', 'jpg', 'jpeg'].includes(ext));
   const firmada = useUrlArchivo(tipo !== 'enlace' && embebible ? url : undefined);
   if (tipo === 'enlace')
     return (
       <div className="flex h-[300px] flex-col items-center justify-center gap-3 bg-sutil">
         <IconoMaterial tipo="enlace" className="size-14" />
         <p className="max-w-[80%] truncate text-cuerpo text-texto-2">{url}</p>
-        <Button variante="secundario" onClick={() => window.open(url, '_blank', 'noopener')}>
+        <Button variante="secundario" disabled={!esEnlaceSeguro(url)} onClick={() => abrirEnlace(url)}>
           Abrir enlace ↗
         </Button>
       </div>

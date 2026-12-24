@@ -21,7 +21,7 @@ import {
   iconoFlechaArriba,
   type EstadoChip,
 } from '@kairos/ui';
-import { formato } from '@kairos/api';
+import { formato, abrirEnlace, esEnlaceSeguro } from '@kairos/api';
 import { useSesion } from '@/features/auth/hooks';
 import { useMisCursos } from '@/features/materias/api';
 import { useMisActividades, type ActividadCalendario } from '@/features/calendario/api';
@@ -172,7 +172,7 @@ function ClaseDeHoy({ cursos }: { cursos: Q<NonNullable<ReturnType<typeof useMis
               Hoy {proxima.inicio} – {proxima.fin}
               {proxima.curso.docente_id && ` · ${proxima.curso.docente_id.nombre_completo}`}
             </p>
-            <Button ancho disabled={!proxima.curso.aula_virtual_url} onClick={() => window.open(proxima.curso.aula_virtual_url, '_blank', 'noopener')}>
+            <Button ancho disabled={!esEnlaceSeguro(proxima.curso.aula_virtual_url)} onClick={() => abrirEnlace(proxima.curso.aula_virtual_url)}>
               Entrar a clase
             </Button>
           </>

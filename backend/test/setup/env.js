@@ -21,6 +21,7 @@ const fijas = {
   COOKIE_SECURE: 'false',
   BCRYPT_ROUNDS: '10',
   LOGIN_MAX_INTENTOS: '50',
+  LIMITE_GENERAL_POR_MIN: '100000', // las pruebas de acceso recorren todas las rutas
   LOGIN_VENTANA_MIN: '15',
   FOLIO_PREFIJO: 'TST',
   ASPIRANTE_CLAVE_DIAS: '15',

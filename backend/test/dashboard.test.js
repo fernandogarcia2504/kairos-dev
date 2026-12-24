@@ -37,3 +37,33 @@ describe('RF32: dashboard de administración', () => {
     assert.equal(r.body.kpis.ingresos_mes, 500);
   });
 });
+
+describe('RF32: tablero de cursos (resumen por curso)', () => {
+  test('RF32: cuenta inscritos sin bajas, promedia, cuenta en riesgo, entregas por calificar y alumnos únicos', async () => {
+    const { Inscripcion, Entrega, Tarea } = require('../src/models');
+    const { curso, periodo } = await h.escenarioEscolar();
+    const ests = [];
+    for (let i = 0; i < 4; i++) ests.push(await h.crearEstudiante());
+    const res = [
+      { promedio_actual: 9, porcentaje_asistencia: 100, riesgo: 'regular' },
+      { promedio_actual: 5, porcentaje_asistencia: 60, riesgo: 'en_riesgo' },
+      { promedio_actual: 7, porcentaje_asistencia: 80, riesgo: 'regular' },
+    ];
+    for (let i = 0; i < 3; i++) await Inscripcion.create({ alumno_id: ests[i]._id, curso_id: curso._id, periodo_id: periodo._id, resumen: res[i] });
+    await Inscripcion.create({ alumno_id: ests[3]._id, curso_id: curso._id, periodo_id: periodo._id, estado: 'baja', resumen: { promedio_actual: 0, riesgo: 'en_riesgo' } });
+    const hoy = Date.now();
+    const t = await Tarea.create({ curso_id: curso._id, titulo: 'T', corte: 'parcial_1', categoria_ponderacion: 'tareas', valor_puntos: 10, fecha_apertura: new Date(hoy - 864e5), fecha_limite: new Date(hoy + 864e5), estado: 'publicada' });
+    await Entrega.create({ actividad_id: t._id, alumno_id: ests[0]._id, curso_id: curso._id, intento: 1, estado: 'entregada' });
+    await Entrega.create({ actividad_id: t._id, alumno_id: ests[1]._id, curso_id: curso._id, intento: 1, estado: 'calificada' });
+    const { agent: admin } = await h.personalConSesion(app);
+    const r = await admin.get('/admin/cursos/tablero');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.alumnos_inscritos, 3);
+    const c = r.body.cursos[0];
+    assert.equal(c.inscritos, 3);
+    assert.equal(c.promedio, 7);
+    assert.equal(c.asistencia, 80);
+    assert.equal(c.en_riesgo, 1);
+    assert.equal(c.por_calificar, 1);
+  });
+});
